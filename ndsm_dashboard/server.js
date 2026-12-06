@@ -233,6 +233,7 @@ music.forEach((m, i) => {
   demoState[m.entity] = i === 0
     ? { state: 'playing', attributes: { media_title: 'Holocene', media_artist: 'Bon Iver', media_album_name: 'Bon Iver, Bon Iver', volume_level: 0.35, is_volume_muted: false } }
     : { state: i === 1 ? 'paused' : 'idle', attributes: { volume_level: 0.2 + i * 0.1, is_volume_muted: false } };
+  if (/kef/i.test(m.entity)) Object.assign(demoState[m.entity].attributes, { source: 'wifi', source_list: ['wifi', 'bluetooth', 'tv', 'optic', 'coaxial', 'analog'] });
 });
 const artPaths = new Map(); // entity -> HA artwork path, for /api/art
 
@@ -276,7 +277,8 @@ async function homeState() {
       return {
         ...m,
         state: states[m.entity]?.state ?? 'unavailable',
-        title: a.media_title, artist: a.media_artist, album: a.media_album_name, app: a.app_name || a.source,
+        title: a.media_title, artist: a.media_artist, album: a.media_album_name, app: a.app_name,
+        source: a.source, sources: a.source_list || [],
         volume: a.volume_level, muted: a.is_volume_muted,
         art: a.entity_picture ? `/api/art?entity=${encodeURIComponent(m.entity)}&v=${encodeURIComponent(a.media_title || '')}` : null,
       };
@@ -307,12 +309,14 @@ async function homeAction(entity, action, value) {
     previous: ['media_player', 'media_previous_track'],
     volume: ['media_player', 'volume_set'],
     mute: ['media_player', 'volume_mute'],
+    source: ['media_player', 'select_source'],
   }[action];
   if (!call) throw new Error('Unknown action ' + action);
   const body = { entity_id: entity };
   if (action === 'set_temperature') body.temperature = Number(value);
   if (action === 'volume') body.volume_level = Math.min(1, Math.max(0, Number(value)));
   if (action === 'mute') body.is_volume_muted = Boolean(value);
+  if (action === 'source') body.source = String(value);
 
   if (HA_LIVE) {
     await haFetch(`/api/services/${call[0]}/${call[1]}`, { method: 'POST', body: JSON.stringify(body) });
@@ -328,6 +332,7 @@ async function homeAction(entity, action, value) {
   if (action === 'play_pause') s.state = s.state === 'playing' ? 'paused' : 'playing';
   if (action === 'volume') s.attributes.volume_level = body.volume_level;
   if (action === 'mute') s.attributes.is_volume_muted = body.is_volume_muted;
+  if (action === 'source') { s.attributes.source = body.source; if (body.source !== 'wifi') s.state = 'on'; }
 }
 
 // Album art comes from Home Assistant and needs our credentials, so we pass it through.
@@ -379,6 +384,32 @@ function mockWeather() {
   };
 }
 
+// ---------------------------------------------------------------- QR codes (Wi-Fi, links)
+const qrcode = require('./vendor/qrcode.js');
+qrcode.stringToBytes = qrcode.stringToBytesFuncs['UTF-8'];
+const share = config.share || [];
+
+// Wi-Fi QR format understood by the iPhone/Android camera. \ ; , : " must be escaped.
+function shareText(item) {
+  if (item.type === 'wifi') {
+    const e = (v) => String(v ?? '').replace(/([\\;,:"])/g, '\\$1');
+    const sec = item.password ? (item.security || 'WPA') : 'nopass';
+    return `WIFI:T:${sec};S:${e(item.ssid)};${item.password ? `P:${e(item.password)};` : ''}${item.hidden ? 'H:true;' : ''};`;
+  }
+  return String(item.url || item.text || '');
+}
+function qrSvg(text) {
+  const qr = qrcode(0, 'M');
+  qr.addData(text);
+  qr.make();
+  return qr.createSvgTag({ cellSize: 8, margin: 2, scalable: true });
+}
+const sharePublic = () => share.map((it, i) => ({
+  i, type: it.type || 'link', title: it.title || (it.type === 'wifi' ? 'Wi-Fi' : 'Link'), subtitle: it.subtitle || '',
+  ssid: it.type === 'wifi' ? it.ssid : undefined,
+  password: it.type === 'wifi' && it.showPassword !== false ? it.password : undefined,
+}));
+
 // ---------------------------------------------------------------- http
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json', '.json': 'application/json' };
 
@@ -396,7 +427,13 @@ async function readBody(req) {
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
   try {
-    if (url.pathname === '/api/config') return send(res, 200, { title: config.title, location: config.location, ferry: { lines: config.ferry?.lines || [], walkMinutes: config.ferry?.walkMinutes || 0 }, screensaver: config.screensaver || {} });
+    if (url.pathname === '/api/config') return send(res, 200, { title: config.title, location: config.location, ferry: { lines: config.ferry?.lines || [], walkMinutes: config.ferry?.walkMinutes || 0 }, screensaver: config.screensaver || {}, share: sharePublic(), sourceLabels: config.sourceLabels || {} });
+    if (url.pathname === '/api/qr') {
+      const item = share[Number(url.searchParams.get('i'))];
+      if (!item) return send(res, 404, { error: 'no such QR code' });
+      res.writeHead(200, { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'no-store' });
+      return res.end(qrSvg(shareText(item)));
+    }
     if (url.pathname === '/api/ferries') return send(res, 200, await ferries());
     if (url.pathname === '/api/weather') return send(res, 200, await weather());
     if (url.pathname === '/api/art') return albumArt(url.searchParams.get('entity'), res);

@@ -23,6 +23,13 @@
     { "entity": "media_player.kef", "name": "KEF", "icon": "🎛️" }
   ],
 
+  "sourceLabels": { "analog": "Record player", "aux": "Record player", "tv": "TV", "wifi": "Wi-Fi", "optic": "Optical" },
+
+  "share": [
+    { "type": "wifi", "title": "Wi-Fi", "subtitle": "Point your camera here to join", "ssid": "YOUR_WIFI_NAME", "password": "YOUR_WIFI_PASSWORD", "showPassword": true },
+    { "type": "link", "title": "Add a song", "subtitle": "Our shared playlist on Apple Music", "url": "https://music.apple.com/" }
+  ],
+
   "homeAssistant": {
     "url": "http://homeassistant.local:8123",
     "token": "PASTE_A_LONG_LIVED_ACCESS_TOKEN_HERE"

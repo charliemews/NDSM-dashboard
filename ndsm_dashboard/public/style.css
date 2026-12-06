@@ -157,3 +157,20 @@ h3 { margin: 18px 0 8px; font-size: 14px; color: var(--muted); font-weight: 600;
 #saver.movie .saver-inner { opacity: .16; }
 #saver.movie .s-info, #saver.movie .s-alerts { display: none; }
 #saver.movie .s-clock { font-size: 120px; }
+
+/* speaker inputs */
+.sources { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.sources button { border: 0; border-radius: 99px; padding: 8px 14px; background: var(--panel); color: var(--muted); font: inherit; font-size: 14px; font-weight: 600; }
+.sources button.active { background: var(--text); color: #000; }
+.player.on-input { background: linear-gradient(160deg, #3a2a1a, var(--panel-2)); }
+
+/* sharing overlay */
+#share { position: fixed; inset: 0; z-index: 90; background: rgba(8, 10, 14, .94); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 24px; }
+.share-cards { display: flex; gap: 28px; flex-wrap: wrap; justify-content: center; padding: 0 20px; }
+.share-card { background: #fff; color: #111; border-radius: 28px; padding: 26px 26px 22px; width: 340px; text-align: center; }
+.share-card img { width: 260px; height: 260px; display: block; margin: 0 auto 14px; }
+.share-card .t { font-size: 24px; font-weight: 700; }
+.share-card .sub { color: #555; font-size: 15px; margin-top: 2px; }
+.share-card .cred { margin-top: 12px; font-size: 16px; background: #f1f2f4; border-radius: 12px; padding: 10px; text-align: left; line-height: 1.5; -webkit-user-select: text; user-select: text; }
+.share-card .cred b { font-family: ui-monospace, Menlo, monospace; font-size: 17px; word-break: break-all; }
+.share-hint { color: var(--muted); font-size: 15px; }

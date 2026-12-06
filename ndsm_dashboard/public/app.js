@@ -314,14 +314,24 @@
     musicData = players;
     if (dragging) return; // don't yank the slider out from under a finger
     if (!players.length) { $('music').innerHTML = '<div class="empty">Add speakers under "music" in config.json.</div>'; return; }
+    const label = (src) => {
+      const map = cfg.sourceLabels || {};
+      const k = Object.keys(map).find((x) => x.toLowerCase() === String(src).toLowerCase());
+      return k ? map[k] : String(src).replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
+    };
     $('music').innerHTML = players.map((p) => {
       const active = (p.state === 'playing' || p.state === 'paused') && p.title;
+      const srcRow = p.sources && p.sources.length > 1
+        ? `<div class="sources">${p.sources.map((src) => `<button data-ma="source" data-src="${esc(src)}" data-e="${esc(p.entity)}" class="${src === p.source ? 'active' : ''}">${esc(label(src))}</button>`).join('')}</div>`
+        : '';
+      // on a physical input (TV, record player…) there's no track info: show the input instead
+      const onInput = p.source && !/^(wifi|wi-fi|airplay|spotify|network)$/i.test(p.source) && !active && !['off', 'standby', 'unavailable'].includes(p.state);
       const vol = Math.round((p.volume ?? 0) * 100);
       const volRow = `<div class="vol"><button data-ma="mute" data-e="${esc(p.entity)}">${p.muted ? '🔇' : '🔈'}</button>
         <input type="range" min="0" max="100" value="${vol}" data-e="${esc(p.entity)}" ${p.state === 'unavailable' || p.state === 'off' ? 'disabled' : ''}></div>`;
       const status = { playing: 'Playing', paused: 'Paused', idle: 'Idle', off: 'Off', standby: 'Standby', unavailable: 'Unavailable', on: 'On' }[p.state] || p.state;
       if (!active) {
-        return `<div class="player compact"><div class="p-head"><b>${p.icon || ''} ${esc(p.name)}</b><span>${esc(status)}</span></div>${volRow}</div>`;
+        return `<div class="player compact${onInput ? ' on-input' : ''}"><div class="p-head"><b>${p.icon || ''} ${esc(p.name)}</b><span>${esc(onInput ? label(p.source) : status)}</span></div>${volRow}${srcRow}</div>`;
       }
       const art = p.art ? `<img class="art" src="${esc(p.art)}" alt="" onerror="this.outerHTML='<div class=art>🎵</div>'">` : '<div class="art">🎵</div>';
       return `<div class="player${p.state === 'playing' ? ' playing' : ''}">
@@ -331,14 +341,15 @@
           <button data-ma="previous" data-e="${esc(p.entity)}">⏮</button>
           <button class="main" data-ma="play_pause" data-e="${esc(p.entity)}">${p.state === 'playing' ? '⏸' : '▶'}</button>
           <button data-ma="next" data-e="${esc(p.entity)}">⏭</button>
-        </div>${volRow}</div>`;
+        </div>${volRow}${srcRow}</div>`;
     }).join('');
   }
   $('music').addEventListener('click', (e) => {
     const b = e.target.closest('[data-ma]');
     if (!b) return;
     const p = musicData.find((x) => x.entity === b.dataset.e);
-    act(b.dataset.e, b.dataset.ma, b.dataset.ma === 'mute' ? !(p && p.muted) : null, b);
+    const value = b.dataset.ma === 'mute' ? !(p && p.muted) : b.dataset.ma === 'source' ? b.dataset.src : null;
+    act(b.dataset.e, b.dataset.ma, value, b);
   });
   $('music').addEventListener('input', (e) => { if (e.target.type === 'range') dragging = true; });
   $('music').addEventListener('change', (e) => {
@@ -361,6 +372,7 @@
     return start > end ? now >= start || now < end : now >= start && now < end;
   }
   function showSaver(mode) {
+    closeShare();
     saverMode = mode;
     $('saver').className = mode;
     $('saver').hidden = false;
@@ -411,6 +423,26 @@
   $('saver').addEventListener('pointerup', (e) => { e.preventDefault(); e.stopPropagation(); setTimeout(hideSaver, 50); });
   $('dim-btn').addEventListener('click', () => showSaver('movie'));
 
+  // ------------------------------------------------------------ sharing: Wi-Fi and link QR codes
+  let shareTimer = null;
+  function setupShare() {
+    const items = cfg.share || [];
+    $('share-btn').hidden = !items.length;
+    $('share-cards').innerHTML = items.map((it) => `<div class="share-card">
+      <img src="/api/qr?i=${it.i}" alt="QR code">
+      <div class="t">${esc(it.title)}</div>
+      ${it.subtitle ? `<div class="sub">${esc(it.subtitle)}</div>` : ''}
+      ${it.type === 'wifi' ? `<div class="cred">Network <b>${esc(it.ssid)}</b>${it.password ? `<br>Password <b>${esc(it.password)}</b>` : ''}</div>` : ''}
+    </div>`).join('');
+  }
+  function closeShare() { $('share').hidden = true; clearTimeout(shareTimer); }
+  $('share-btn').addEventListener('click', () => {
+    $('share').hidden = false;
+    clearTimeout(shareTimer);
+    shareTimer = setTimeout(closeShare, 3 * 60e3); // don't leave the password up all evening
+  });
+  $('share').addEventListener('click', (e) => { if (!e.target.closest('.cred')) closeShare(); });
+
   // ------------------------------------------------------------ keep the screen awake (iPadOS 16.4+)
   let wakeLock = null;
   async function keepAwake() {
@@ -426,6 +458,7 @@
   (async () => {
     try { cfg = await api('/api/config'); } catch {}
     if (cfg.location && cfg.location.name) $('loc').textContent = cfg.location.name;
+    setupShare();
     tickClock(); loadAll();
     setInterval(tickClock, 1000);
     setInterval(() => { checkIdle(); renderSaver(); }, 15e3);
