@@ -174,7 +174,7 @@ The `icon` of a tile, speaker or music button is the name of a line icon:
   "doneStates": ["end"], "idleStates": ["power_off", "initial", "sleep", "off", "unavailable"] }
 ```
 - **While it runs:** the tile shows the stage, the time left and when it'll be ready.
-- **When the status matches `doneStates`:** the tile turns sage green and a "Washing machine is finished" banner appears. Tap the tile to clear it.
+- **When the status matches `doneStates`:** the tile turns green and a "Washing machine is finished" banner appears. Tap the tile to clear it.
 
 ---
 
