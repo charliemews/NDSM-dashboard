@@ -22,7 +22,14 @@ const CONFIG_PATH = (() => {
   }
   return fs.existsSync(path.join(ROOT, 'config.json')) ? path.join(ROOT, 'config.json') : path.join(ROOT, 'config.example.json');
 })();
-const config = JSON.parse(fs.readFileSync(CONFIG_PATH, 'utf8'));
+const config = (() => {
+  try { return JSON.parse(fs.readFileSync(CONFIG_PATH, 'utf8')); }
+  catch (e) {
+    console.error(`\n${CONFIG_PATH} has an error, so the dashboard can't start:\n  ${e.message}\n` +
+      'Usually a missing or extra comma, or a missing quote, near that position.\n');
+    process.exit(1);
+  }
+})();
 const MOCK = process.env.MOCK === '1';
 const PORT = Number(process.env.PORT || config.port || 8080);
 const TZ = 'Europe/Amsterdam';
