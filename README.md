@@ -52,7 +52,7 @@ Tile behaviour by domain: `light`/`switch`/`fan`/`input_boolean` toggle; `scene`
 1. In Home Assistant: Settings → Devices & services → Add integration → **LG ThinQ**. It asks for a Personal Access Token, which you create by signing in with your LG account on LG's ThinQ token page linked from the integration dialog.
 2. Open the washer device and note the entity IDs of its **current status** and **remaining time** sensors. Put them in the `appliance` tile in `config.json`.
 3. Check which status value means finished (watch the status sensor's history after a wash) and set `doneStates` to it. The default is `end`.
-4. For a phone alert, import `home-assistant/washer-finished.yaml` as an automation. The dashboard shows its own green banner either way.
+4. When the washer finishes, the iPad shows a green banner and the tile turns green. Tap the tile to clear it.
 
 ## Apple Home / HomeKit
 
