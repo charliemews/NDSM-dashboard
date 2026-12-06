@@ -1,0 +1,304 @@
+// iPad dashboard front end. Plain JS, no build step.
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const TZ = 'Europe/Amsterdam';
+  const fmtTime = (d) => new Date(d).toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit', timeZone: TZ });
+  let cfg = { ferry: { lines: [], walkMinutes: 0 }, location: {} };
+  let ferryData = null;
+  const errors = {};
+
+  // ------------------------------------------------------------ util
+  async function api(path, opts) {
+    const r = await fetch(path, opts);
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.error || r.status);
+    return j;
+  }
+  function setError(key, msg) {
+    if (msg) errors[key] = msg; else delete errors[key];
+    const parts = Object.entries(errors).map(([k, v]) => `<div class="err">${k}: ${esc(v)}</div>`);
+    $('status').innerHTML = parts.join('') || '';
+  }
+  function esc(s) { return String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+
+  // ------------------------------------------------------------ clock
+  function tickClock() {
+    const now = new Date();
+    $('clock').textContent = fmtTime(now);
+    $('date').textContent = now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: TZ });
+  }
+
+  // ------------------------------------------------------------ weather
+  const WMO = {
+    0: ['Clear', '☀️', '🌙'], 1: ['Mostly clear', '🌤️', '🌙'], 2: ['Partly cloudy', '⛅', '☁️'], 3: ['Overcast', '☁️', '☁️'],
+    45: ['Fog', '🌫️'], 48: ['Freezing fog', '🌫️'],
+    51: ['Light drizzle', '🌦️'], 53: ['Drizzle', '🌦️'], 55: ['Heavy drizzle', '🌧️'], 56: ['Freezing drizzle', '🌧️'], 57: ['Freezing drizzle', '🌧️'],
+    61: ['Light rain', '🌦️'], 63: ['Rain', '🌧️'], 65: ['Heavy rain', '🌧️'], 66: ['Freezing rain', '🌧️'], 67: ['Freezing rain', '🌧️'],
+    71: ['Light snow', '🌨️'], 73: ['Snow', '🌨️'], 75: ['Heavy snow', '❄️'], 77: ['Snow grains', '🌨️'],
+    80: ['Showers', '🌦️'], 81: ['Showers', '🌧️'], 82: ['Violent showers', '⛈️'], 85: ['Snow showers', '🌨️'], 86: ['Snow showers', '❄️'],
+    95: ['Thunderstorm', '⛈️'], 96: ['Thunderstorm, hail', '⛈️'], 99: ['Thunderstorm, hail', '⛈️'],
+  };
+  const wmo = (code, isDay = 1) => { const w = WMO[code] || ['—', '·']; return { text: w[0], icon: (!isDay && w[2]) || w[1] }; };
+  const compass = (deg) => ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round(deg / 45) % 8];
+  const beaufort = (kmh) => [1, 6, 12, 20, 29, 39, 50, 62, 75, 89, 103, 118].findIndex((v) => kmh < v) === -1 ? 12 : [1, 6, 12, 20, 29, 39, 50, 62, 75, 89, 103, 118].findIndex((v) => kmh < v);
+
+  async function loadWeather() {
+    try {
+      const w = await api('/api/weather');
+      const c = w.current;
+      const now = wmo(c.weather_code, c.is_day);
+      $('w-icon').textContent = now.icon;
+      $('w-temp').textContent = Math.round(c.temperature_2m) + '°';
+      $('w-desc').textContent = `${now.text} · feels ${Math.round(c.apparent_temperature)}°`;
+      $('w-details').innerHTML = `
+        <div>Wind <b>${compass(c.wind_direction_10m)} ${beaufort(c.wind_speed_10m)} Bft</b></div>
+        <div>Gusts <b>${Math.round(c.wind_gusts_10m)} km/h</b></div>
+        <div>Today <b>${Math.round(w.today.min)}° / ${Math.round(w.today.max)}°</b></div>
+        <div>Humidity <b>${c.relative_humidity_2m}%</b></div>
+        <div>Sunrise <b>${fmtTime(w.today.sunrise)}</b></div>
+        <div>Sunset <b>${fmtTime(w.today.sunset)}</b></div>`;
+      renderRain(w.rain);
+      $('hourly').innerHTML = w.hourly.slice(1, 13).map((h) => {
+        const x = wmo(h.code, h.isDay);
+        return `<div class="hour"><div class="muted">${fmtTime(h.time).slice(0, 2)}h</div><div class="ic">${x.icon}</div>
+          <div class="t">${Math.round(h.temp)}°</div><div class="p">${h.pop >= 20 ? h.pop + '%' : ''}</div></div>`;
+      }).join('');
+      setError('Weather', w.mock ? 'mock data' : null);
+    } catch (e) { setError('Weather', e.message); }
+  }
+
+  function renderRain(rain) {
+    const pts = rain.points;
+    const WET = 0.1;
+    const now = Date.now();
+    const firstWet = pts.find((p) => p.mmh >= WET);
+    const wetNow = pts[0] && pts[0].mmh >= WET;
+    const mins = (p) => Math.max(0, Math.round((new Date(p.time) - now) / 60e3));
+    let text;
+    if (!firstWet) text = 'Dry for the next 2 hours';
+    else if (wetNow) {
+      const dry = pts.find((p) => p.mmh < WET);
+      text = dry ? `Raining now · dry in ~${mins(dry)} min (${fmtTime(dry.time)})` : 'Raining for the next 2 hours';
+    } else {
+      const peak = Math.max(...pts.map((p) => p.mmh));
+      const kind = peak < 1 ? 'Light rain' : peak < 4 ? 'Rain' : 'Heavy rain';
+      text = `${kind} in ~${mins(firstWet)} min (${fmtTime(firstWet.time)})`;
+    }
+    $('rain-summary').textContent = text;
+    $('rain-summary').className = 'rain-summary' + (firstWet ? ' wet' : '');
+
+    // bar chart; log-ish scale so drizzle is still visible
+    const W = 300, H = 90, n = pts.length, bw = W / n;
+    const scale = (mm) => mm <= 0 ? 0 : Math.min(1, Math.log10(1 + mm * 3) / Math.log10(1 + 10 * 3));
+    const bars = pts.map((p, i) => {
+      const h = scale(p.mmh) * (H - 8);
+      return `<rect x="${i * bw + 1}" y="${H - h}" width="${bw - 2}" height="${h}" rx="2" fill="#4ea1ff" opacity="${0.45 + scale(p.mmh) * 0.55}"/>`;
+    }).join('');
+    const grid = [1, 4].map((mm) => `<line x1="0" x2="${W}" y1="${H - scale(mm) * (H - 8)}" y2="${H - scale(mm) * (H - 8)}" stroke="#2c3340" stroke-dasharray="3 3"/>`).join('');
+    $('rain-chart').innerHTML = grid + bars;
+    const last = pts[pts.length - 1];
+    $('rain-axis').innerHTML = `<span>now</span><span>${fmtTime(pts[Math.floor(n / 2)].time)}</span><span>${fmtTime(last.time)}</span><span>${rain.source}</span>`;
+  }
+
+  // ------------------------------------------------------------ ferries
+  async function loadFerries() {
+    try {
+      ferryData = await api('/api/ferries');
+      renderFerries();
+      setError('Ferries', ferryData.mock ? 'mock data' : null);
+    } catch (e) { setError('Ferries', e.message); }
+  }
+
+  function renderFerries() {
+    if (!ferryData) return;
+    const now = Date.now();
+    const walk = cfg.ferry.walkMinutes || 0;
+    const deps = ferryData.departures.filter((d) => new Date(d.expected) > now - 30e3);
+    // group by line + destination; order by the configured line order, then by next departure
+    const groups = new Map();
+    for (const d of deps) {
+      const k = d.line + '|' + d.destination;
+      if (!groups.has(k)) groups.set(k, []);
+      groups.get(k).push(d);
+    }
+    const order = cfg.ferry.lines || [];
+    const sorted = [...groups.values()].sort((a, b) => {
+      const ia = order.indexOf(a[0].line), ib = order.indexOf(b[0].line);
+      if (ia !== ib) return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
+      return a[0].expected.localeCompare(b[0].expected);
+    });
+    if (!sorted.length) { $('ferries').innerHTML = '<div class="empty">No departures in the feed right now.</div>'; return; }
+
+    $('ferries').innerHTML = sorted.map((list) => {
+      const minsTo = (d) => Math.round((new Date(d.expected) - now) / 60e3);
+      const delay = (d) => Math.round((new Date(d.expected) - new Date(d.planned)) / 60e3);
+      // first boat you can still make on foot
+      const catchable = list.filter((d) => !d.cancelled && minsTo(d) >= walk);
+      const next = catchable[0] || list[0];
+      const m = minsTo(next);
+      const lateTag = (d) => delay(d) >= 1 ? `<span class="late">+${delay(d)}</span>` : '';
+      let leave = '';
+      if (walk && catchable[0]) {
+        const slack = m - walk;
+        leave = slack <= 1 ? `<div class="leave">Leave now</div>` : `<div class="leave ok">Leave in ${slack} min</div>`;
+      }
+      const later = list.filter((d) => d !== next && new Date(d.expected) > new Date(next.expected)).slice(0, 4)
+        .map((d) => `<span class="${d.cancelled ? 'cancel' : ''}">${fmtTime(d.expected)}${lateTag(d)}</span>`).join('');
+      const missed = list.filter((d) => d !== next && new Date(d.expected) < new Date(next.expected) && !d.cancelled).slice(-1)
+        .map((d) => `<span class="missed">${fmtTime(d.expected)}</span>`).join('');
+      return `<div class="line-card">
+        <div class="line-head"><span class="line-badge ${esc(next.line)}">${esc(next.line)}</span><span class="dest">→ ${esc(next.destination)}</span></div>
+        <div class="next">
+          <div class="mins">${m <= 0 ? 'now' : m}${m > 0 ? '<small>min</small>' : ''}</div>
+          <div class="clock-t">${fmtTime(next.expected)}${lateTag(next)}${next.realtime ? '<span class="live-dot" title="live"></span>' : ''}</div>
+        </div>
+        ${leave}
+        <div class="later">${missed}${later}</div>
+      </div>`;
+    }).join('');
+    $('ferry-updated').textContent = 'updated ' + fmtTime(ferryData.updated);
+  }
+
+  // ------------------------------------------------------------ smart home
+  let homeBusy = false;
+  const armed = {};
+
+  async function loadHome() {
+    if (homeBusy) return;
+    try { renderHome(await api('/api/home')); setError('Home', null); }
+    catch (e) { setError('Home', e.message); }
+  }
+
+  function tileKind(t) {
+    if (t.kind) return t.kind;
+    const d = t.entity.split('.')[0];
+    if (['light', 'switch', 'fan', 'input_boolean'].includes(d)) return 'toggle';
+    if (d === 'scene' || d === 'script') return 'scene';
+    return d; // climate, cover, lock, sensor ...
+  }
+
+  // remaining time may be minutes, hours, seconds, "1:05:00" or a finish timestamp
+  function remainingMinutes(r) {
+    if (!r || r.state == null || r.state === 'unknown' || r.state === 'unavailable') return null;
+    const v = String(r.state);
+    if (/^\d+(\.\d+)?$/.test(v)) {
+      const n = Number(v);
+      return Math.round(r.unit === 'h' ? n * 60 : r.unit === 's' ? n / 60 : n);
+    }
+    if (/^\d+:\d{2}(:\d{2})?$/.test(v)) { const [h, m] = v.split(':').map(Number); return h * 60 + m; }
+    const t = Date.parse(v);
+    return isNaN(t) ? null : Math.max(0, Math.round((t - Date.now()) / 60e3));
+  }
+
+  const dismissed = JSON.parse(localStorage.getItem('dismissed') || '{}');
+  function applianceTile(t, base) {
+    const done = (t.doneStates || ['end']).includes(t.state);
+    const idle = (t.idleStates || ['power_off', 'off']).includes(t.state);
+    if (!done && dismissed[t.entity]) { delete dismissed[t.entity]; localStorage.setItem('dismissed', JSON.stringify(dismissed)); }
+    const left = remainingMinutes(t.remaining);
+    const pretty = (s) => String(s).replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
+    let label, cls = '';
+    if (done) { label = dismissed[t.entity] ? 'Finished' : 'Finished ✓ · tap to clear'; cls = dismissed[t.entity] ? '' : ' done'; }
+    else if (idle) label = 'Off';
+    else {
+      cls = ' on';
+      label = pretty(t.state) + (left != null ? ` · ${left} min left · ready ${fmtTime(Date.now() + left * 60e3)}` : '');
+    }
+    return { html: `<button class="tile wide-row${cls}" ${base}><div class="ic">${t.icon || ''}</div>
+      <div><div class="nm">${esc(t.name)}</div><div class="st">${esc(label)}</div></div></button>`,
+      alert: done && !dismissed[t.entity] ? t.name : null };
+  }
+
+  function renderHome(h) {
+    const alerts = [];
+    const mode = $('home-mode');
+    mode.textContent = h.mode === 'live' ? 'Home Assistant' : 'demo';
+    mode.className = 'badge' + (h.mode === 'live' ? '' : ' demo');
+    $('tiles').innerHTML = h.tiles.map((t) => {
+      const kind = tileKind(t);
+      const st = t.state;
+      const unavailable = st === 'unavailable' ? ' unavailable' : '';
+      const base = `data-entity="${esc(t.entity)}" data-kind="${kind}"`;
+      if (kind === 'appliance') { const a = applianceTile(t, base); if (a.alert) alerts.push(a.alert); return a.html; }
+      if (kind === 'climate') {
+        const target = t.attributes.temperature ?? '--';
+        const cur = t.attributes.current_temperature;
+        return `<div class="tile wide${unavailable}" ${base}>
+          <div class="nm">${t.icon || ''} ${esc(t.name)} <span class="st">${cur != null ? 'now ' + cur + '°' : ''} · ${esc(st)}</span></div>
+          <div class="climate"><button data-step="-0.5">−</button><div class="target">${target}°</div><button data-step="0.5">+</button></div>
+        </div>`;
+      }
+      let label = st, on = false;
+      if (kind === 'toggle') { on = st === 'on'; label = on ? 'On' : 'Off'; }
+      if (kind === 'scene') label = 'Tap to run';
+      if (kind === 'cover') { on = st === 'open'; label = st[0].toUpperCase() + st.slice(1); }
+      if (kind === 'lock') { on = st === 'unlocked'; label = armed[t.entity] ? 'Tap again to unlock' : st[0].toUpperCase() + st.slice(1); }
+      if (kind === 'sensor') label = `${st}${t.attributes.unit_of_measurement || t.unit || ''}`;
+      return `<button class="tile${on ? ' on' : ''}${armed[t.entity] ? ' armed' : ''}${unavailable}" ${base}>
+        <div class="ic">${t.icon || ''}</div><div><div class="nm">${esc(t.name)}</div><div class="st">${esc(label)}</div></div></button>`;
+    }).join('');
+    $('tiles').dataset.json = JSON.stringify(h.tiles);
+    $('alerts').innerHTML = alerts.map((n) => `<div class="alert">✅ ${esc(n)} is finished</div>`).join('');
+  }
+
+  async function act(entity, action, value, el) {
+    homeBusy = true;
+    if (el) el.classList.add('busy');
+    try { renderHome(await api('/api/home/action', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ entity, action, value }) })); setError('Home', null); }
+    catch (e) { setError('Home', e.message); }
+    finally { homeBusy = false; if (el) el.classList.remove('busy'); }
+  }
+
+  $('tiles').addEventListener('click', (ev) => {
+    const tile = ev.target.closest('[data-entity]');
+    if (!tile) return;
+    const entity = tile.dataset.entity, kind = tile.dataset.kind;
+    const tiles = JSON.parse($('tiles').dataset.json || '[]');
+    const t = tiles.find((x) => x.entity === entity);
+    if (!t) return;
+    if (kind === 'climate') {
+      const step = ev.target.dataset.step;
+      if (!step) return;
+      const target = Number(t.attributes.temperature || 20) + Number(step);
+      return act(entity, 'set_temperature', target, tile);
+    }
+    if (kind === 'appliance') {
+      if ((t.doneStates || ['end']).includes(t.state)) { dismissed[entity] = true; localStorage.setItem('dismissed', JSON.stringify(dismissed)); return loadHome(); }
+      return;
+    }
+    if (kind === 'toggle') return act(entity, 'toggle', null, tile);
+    if (kind === 'scene') return act(entity, 'activate', null, tile);
+    if (kind === 'cover') return act(entity, t.state === 'open' ? 'close' : 'open', null, tile);
+    if (kind === 'lock') {
+      if (t.state !== 'locked') return act(entity, 'lock', null, tile);
+      // unlocking needs a second tap within 3 s
+      if (armed[entity]) { delete armed[entity]; return act(entity, 'unlock', null, tile); }
+      armed[entity] = setTimeout(() => { delete armed[entity]; loadHome(); }, 3000);
+      return loadHome();
+    }
+  });
+
+  // ------------------------------------------------------------ keep the screen awake (iPadOS 16.4+)
+  let wakeLock = null;
+  async function keepAwake() {
+    try { if ('wakeLock' in navigator && !wakeLock) { wakeLock = await navigator.wakeLock.request('screen'); wakeLock.addEventListener('release', () => (wakeLock = null)); } } catch {}
+  }
+  document.addEventListener('touchend', keepAwake, { passive: true });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') { keepAwake(); loadAll(); }
+  });
+
+  // ------------------------------------------------------------ start
+  function loadAll() { loadWeather(); loadFerries(); loadHome(); }
+  (async () => {
+    try { cfg = await api('/api/config'); } catch {}
+    if (cfg.location && cfg.location.name) $('loc').textContent = cfg.location.name;
+    tickClock(); loadAll();
+    setInterval(tickClock, 1000);
+    setInterval(renderFerries, 15e3);   // countdowns
+    setInterval(loadFerries, 30e3);
+    setInterval(loadHome, 10e3);
+    setInterval(loadWeather, 5 * 60e3);
+    setInterval(() => location.reload(), 6 * 3600e3); // picks up new versions, clears any leaks
+  })();
+})();

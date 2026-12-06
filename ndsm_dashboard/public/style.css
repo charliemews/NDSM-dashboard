@@ -1,0 +1,103 @@
+:root {
+  --bg: #0e1116;
+  --panel: #171b22;
+  --panel-2: #1f2530;
+  --text: #e8ecf2;
+  --muted: #8a94a6;
+  --accent: #ffb547;
+  --blue: #4ea1ff;
+  --green: #45c98a;
+  --red: #ff6b6b;
+  --line-f4: #2fb5a8;
+  --line-f7: #e85d9b;
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+  font: 16px/1.35 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
+  -webkit-user-select: none; user-select: none; overflow: hidden; }
+body { display: flex; flex-direction: column;
+  padding: max(16px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left)); gap: 14px; }
+
+header { display: flex; justify-content: space-between; align-items: flex-end; }
+.clock { font-size: 56px; font-weight: 600; letter-spacing: -1px; line-height: 1; font-variant-numeric: tabular-nums; }
+.status { text-align: right; font-size: 13px; }
+.status .err { color: var(--red); }
+.muted { color: var(--muted); }
+.small { font-size: 13px; font-weight: 400; }
+
+main { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1.1fr 1fr; gap: 14px; }
+@media (orientation: portrait) {
+  main { grid-template-columns: 1fr 1fr; grid-template-rows: auto 1fr; overflow-y: auto; }
+  #home-panel { grid-column: 1 / -1; }
+}
+.panel { background: var(--panel); border-radius: 22px; padding: 18px 18px 14px; overflow-y: auto; min-height: 0; }
+h2 { margin: 0 0 12px; font-size: 20px; display: flex; gap: 8px; align-items: baseline; }
+h3 { margin: 18px 0 8px; font-size: 14px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+.badge { font-size: 11px; padding: 2px 8px; border-radius: 99px; background: var(--panel-2); color: var(--muted); font-weight: 600; text-transform: uppercase; }
+.badge.demo { background: #3a2f14; color: var(--accent); }
+
+/* weather */
+.now { display: flex; gap: 14px; align-items: center; }
+.w-icon { font-size: 60px; line-height: 1; }
+.w-temp { font-size: 52px; font-weight: 600; line-height: 1; }
+.details { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 14px; margin-top: 14px; font-size: 14px; }
+.details b { font-weight: 600; }
+.rain-summary { font-size: 17px; font-weight: 600; margin-bottom: 8px; }
+.rain-summary.wet { color: var(--blue); }
+.rain-chart { width: 100%; height: 90px; display: block; background: var(--panel-2); border-radius: 12px; }
+.rain-axis { display: flex; justify-content: space-between; margin-top: 4px; padding: 0 4px; }
+.hourly { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; }
+.hour { flex: 0 0 auto; min-width: 52px; text-align: center; background: var(--panel-2); border-radius: 12px; padding: 8px 4px; font-size: 13px; }
+.hour .ic { font-size: 22px; margin: 2px 0; }
+.hour .t { font-weight: 600; font-size: 15px; }
+.hour .p { color: var(--blue); font-size: 12px; min-height: 15px; }
+
+/* ferries */
+.line-card { background: var(--panel-2); border-radius: 18px; padding: 14px 16px; margin-bottom: 12px; }
+.line-head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.line-badge { font-weight: 700; font-size: 15px; padding: 3px 10px; border-radius: 8px; background: var(--blue); color: #fff; }
+.line-badge.F4 { background: var(--line-f4); }
+.line-badge.F7 { background: var(--line-f7); }
+.dest { font-size: 17px; font-weight: 600; }
+.next { display: flex; align-items: baseline; gap: 12px; }
+.next .mins { font-size: 46px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+.next .mins small { font-size: 18px; font-weight: 600; color: var(--muted); margin-left: 2px; }
+.next .clock-t { font-size: 18px; color: var(--muted); }
+.leave { font-size: 14px; margin-top: 6px; color: var(--accent); font-weight: 600; }
+.leave.ok { color: var(--green); }
+.later { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+.later span { background: var(--panel); padding: 5px 10px; border-radius: 10px; font-size: 15px; font-variant-numeric: tabular-nums; }
+.late { color: var(--accent); font-weight: 600; font-size: 13px; margin-left: 4px; }
+.live-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--green); margin-left: 6px; vertical-align: middle; animation: pulse 2s infinite; }
+.cancel { text-decoration: line-through; color: var(--red); }
+.missed { opacity: .45; }
+@keyframes pulse { 50% { opacity: .3; } }
+.empty { color: var(--muted); padding: 20px 4px; }
+
+/* smart home */
+.tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.tile { background: var(--panel-2); border: 0; color: var(--text); border-radius: 18px; padding: 12px 14px; min-height: 72px; text-align: left;
+  display: flex; flex-direction: row; align-items: center; gap: 12px; font: inherit; cursor: pointer; transition: transform .08s, background .2s; }
+.tile:active { transform: scale(.96); }
+.tile .ic { font-size: 28px; }
+.tile.wide { flex-direction: column; align-items: stretch; }
+.tile .nm { font-weight: 600; font-size: 15px; }
+.tile .st { font-size: 13px; color: var(--muted); }
+.tile.on { background: #3a2f14; }
+.tile.on .st { color: var(--accent); }
+.tile.busy { opacity: .6; }
+.tile.armed { background: #4a1f1f; }
+.tile.unavailable { opacity: .4; }
+.tile.wide { grid-column: 1 / -1; }
+.climate { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.climate .target { font-size: 30px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.climate button { width: 48px; height: 48px; border-radius: 50%; border: 0; background: var(--panel); color: var(--text); font-size: 26px; font-weight: 600; }
+.climate button:active { background: var(--accent); color: #000; }
+
+/* appliances + alerts */
+.tile.wide-row { grid-column: 1 / -1; }
+.tile.done { background: #163a2a; animation: glow 2s infinite; }
+.tile.done .st { color: var(--green); font-weight: 600; }
+@keyframes glow { 50% { background: #1d4a35; } }
+.alerts { flex: 1; display: flex; justify-content: center; gap: 10px; }
+.alert { background: #163a2a; color: var(--green); font-weight: 600; font-size: 18px; padding: 10px 18px; border-radius: 14px; }

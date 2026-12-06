@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Home">
+  <meta name="theme-color" content="#0e1116">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/icon.svg">
+  <link rel="stylesheet" href="/style.css">
+  <title>Home</title>
+</head>
+<body>
+  <header>
+    <div>
+      <div id="clock" class="clock">--:--</div>
+      <div id="date" class="muted"></div>
+    </div>
+    <div id="alerts" class="alerts"></div>
+    <div id="status" class="status muted"></div>
+  </header>
+
+  <main>
+    <section class="panel" id="weather-panel">
+      <h2>Weather <span class="muted small" id="loc"></span></h2>
+      <div class="now">
+        <div id="w-icon" class="w-icon">·</div>
+        <div>
+          <div id="w-temp" class="w-temp">--°</div>
+          <div id="w-desc" class="muted"></div>
+        </div>
+      </div>
+      <div id="w-details" class="details"></div>
+
+      <h3>Rain, next 2 hours</h3>
+      <div id="rain-summary" class="rain-summary"></div>
+      <svg id="rain-chart" class="rain-chart" viewBox="0 0 300 90" preserveAspectRatio="none"></svg>
+      <div id="rain-axis" class="rain-axis muted small"></div>
+
+      <h3>Next hours</h3>
+      <div id="hourly" class="hourly"></div>
+    </section>
+
+    <section class="panel" id="ferry-panel">
+      <h2>Ferries from NDSM <span class="muted small" id="ferry-updated"></span></h2>
+      <div id="ferries"></div>
+    </section>
+
+    <section class="panel" id="home-panel">
+      <h2>Home <span class="badge" id="home-mode"></span></h2>
+      <div id="tiles" class="tiles"></div>
+    </section>
+  </main>
+
+  <script src="/app.js"></script>
+</body>
+</html>

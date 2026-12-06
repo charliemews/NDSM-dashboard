@@ -1,0 +1,360 @@
+// NDSM home dashboard: a small server with no dependencies (Node 18+).
+// It serves the iPad web app and proxies the outside data sources, so the iPad
+// never runs into CORS problems and the Home Assistant token stays off the iPad.
+//
+//   node server.js            -> http://<this-machine>:8080
+//   MOCK=1 node server.js     -> fake ferry/weather data (for offline testing)
+
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+
+const ROOT = __dirname;
+const IN_ADDON = Boolean(process.env.SUPERVISOR_TOKEN);
+// Config: $CONFIG_PATH, else (as a Home Assistant add-on) /config/config.json, which is
+// created from the example on first start; else ./config.json, else the example.
+const CONFIG_PATH = (() => {
+  if (process.env.CONFIG_PATH) return process.env.CONFIG_PATH;
+  if (IN_ADDON) {
+    const p = '/config/config.json';
+    if (!fs.existsSync(p)) fs.copyFileSync(path.join(ROOT, 'config.example.json'), p);
+    return p;
+  }
+  return fs.existsSync(path.join(ROOT, 'config.json')) ? path.join(ROOT, 'config.json') : path.join(ROOT, 'config.example.json');
+})();
+const config = JSON.parse(fs.readFileSync(CONFIG_PATH, 'utf8'));
+const MOCK = process.env.MOCK === '1';
+const PORT = Number(process.env.PORT || config.port || 8080);
+const TZ = 'Europe/Amsterdam';
+
+// ---------------------------------------------------------------- helpers
+const cache = new Map();
+async function cached(key, ttlMs, fn) {
+  const hit = cache.get(key);
+  if (hit && Date.now() - hit.t < ttlMs) return hit.v;
+  const v = await fn();
+  cache.set(key, { t: Date.now(), v });
+  return v;
+}
+
+async function getJSON(url, opts = {}) {
+  const res = await fetch(url, { ...opts, signal: AbortSignal.timeout(10000) });
+  if (!res.ok) throw new Error(`${res.status} from ${new URL(url).host}`);
+  return res.json();
+}
+
+async function getText(url) {
+  const res = await fetch(url, { signal: AbortSignal.timeout(10000) });
+  if (!res.ok) throw new Error(`${res.status} from ${new URL(url).host}`);
+  return res.text();
+}
+
+// OVapi gives local Amsterdam times without a zone ("2026-12-06T10:05:00").
+function amsterdamToISO(local) {
+  if (!local) return null;
+  const asUTC = new Date(local + 'Z');
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: TZ, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', second: '2-digit',
+  }).formatToParts(asUTC).reduce((o, p) => ((o[p.type] = p.value), o), {});
+  const shown = Date.UTC(parts.year, parts.month - 1, parts.day, parts.hour, parts.minute, parts.second);
+  const offset = shown - asUTC.getTime();
+  return new Date(asUTC.getTime() - offset).toISOString();
+}
+
+// ---------------------------------------------------------------- ferries (OVapi, GVB realtime)
+const OV = 'https://v0.ovapi.nl';
+
+// Finds the timing point codes of the ferry stop by walking GVB's boat lines,
+// unless config.ferry.timingPointCodes pins them. Cached for a day.
+async function ferryTimingPoints() {
+  const pinned = config.ferry?.timingPointCodes;
+  if (pinned && pinned.length) return pinned;
+  return cached('ferry-tpcs', 24 * 3600e3, async () => {
+    const stopRe = new RegExp(config.ferry?.stopNameMatch || 'NDSM', 'i');
+    const lines = await getJSON(`${OV}/line/`);
+    const boatLines = Object.entries(lines)
+      .filter(([, l]) => l.DataOwnerCode === 'GVB' && l.TransportType === 'BOAT')
+      .map(([id]) => id);
+    const codes = new Set();
+    for (const id of boatLines) {
+      try {
+        const detail = await getJSON(`${OV}/line/${id}`);
+        (function walk(o) {
+          if (!o || typeof o !== 'object') return;
+          if (o.TimingPointCode && stopRe.test(o.TimingPointName || '')) codes.add(String(o.TimingPointCode));
+          for (const v of Object.values(o)) walk(v);
+        })(detail);
+      } catch { /* one line failing is fine */ }
+    }
+    if (!codes.size) throw new Error('No ferry stop matching ' + stopRe + ' found on OVapi');
+    console.log('Ferry timing points found:', [...codes].join(', '));
+    return [...codes];
+  });
+}
+
+async function ferries() {
+  if (MOCK) return mockFerries();
+  return cached('ferries', 25e3, async () => {
+    const tpcs = await ferryTimingPoints();
+    const data = await getJSON(`${OV}/tpc/${tpcs.join(',')}`);
+    const now = Date.now();
+    const deps = [];
+    const seen = new Set();
+    for (const tp of Object.values(data)) {
+      for (const p of Object.values(tp.Passes || {})) {
+        if (p.TransportType && p.TransportType !== 'BOAT') continue;
+        if (p.JourneyStopType === 'LAST') continue; // arriving here, not departing
+        const expected = amsterdamToISO(p.ExpectedDepartureTime || p.ExpectedArrivalTime);
+        const planned = amsterdamToISO(p.TargetDepartureTime || p.TargetArrivalTime);
+        if (!expected || new Date(expected).getTime() < now - 60e3) continue;
+        const key = `${p.LinePublicNumber}|${planned}|${p.DestinationName50}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        deps.push({
+          line: p.LinePublicNumber || p.LinePlanningNumber,
+          destination: p.DestinationName50,
+          expected, planned,
+          status: p.TripStopStatus, // PLANNED, DRIVING, ARRIVED, PASSED, CANCEL...
+          cancelled: p.TripStopStatus === 'CANCEL',
+          realtime: p.TripStopStatus === 'DRIVING' || p.TripStopStatus === 'ARRIVED',
+        });
+      }
+    }
+    deps.sort((a, b) => a.expected.localeCompare(b.expected));
+    return { updated: new Date().toISOString(), departures: deps.slice(0, 30) };
+  });
+}
+
+// ---------------------------------------------------------------- weather (Open-Meteo + Buienradar)
+async function weather() {
+  if (MOCK) return mockWeather();
+  const { lat, lon } = config.location;
+  return cached('weather', 5 * 60e3, async () => {
+    const q = new URLSearchParams({
+      latitude: lat, longitude: lon, timezone: TZ,
+      current: 'temperature_2m,apparent_temperature,weather_code,is_day,wind_speed_10m,wind_direction_10m,wind_gusts_10m,precipitation,relative_humidity_2m',
+      hourly: 'temperature_2m,precipitation_probability,precipitation,weather_code,is_day',
+      daily: 'temperature_2m_max,temperature_2m_min,sunrise,sunset',
+      minutely_15: 'precipitation',
+      forecast_minutely_15: '8',
+      forecast_hours: '13',
+      forecast_days: '1',
+      wind_speed_unit: 'kmh',
+    });
+    const w = await getJSON(`https://api.open-meteo.com/v1/forecast?${q}`);
+    let rain;
+    try { rain = await buienradarRain(); }
+    catch (e) {
+      // fall back to Open-Meteo's 15-minute forecast
+      rain = {
+        source: 'Open-Meteo',
+        stepMinutes: 15,
+        points: w.minutely_15.time.map((t, i) => ({ time: amsterdamToISO(t + ':00'), mmh: (w.minutely_15.precipitation[i] || 0) * 4 })),
+      };
+    }
+    return {
+      updated: new Date().toISOString(),
+      current: w.current,
+      hourly: w.hourly.time.map((t, i) => ({
+        time: amsterdamToISO(t + ':00'), temp: w.hourly.temperature_2m[i],
+        pop: w.hourly.precipitation_probability[i], code: w.hourly.weather_code[i], isDay: w.hourly.is_day[i],
+      })),
+      today: {
+        max: w.daily.temperature_2m_max[0], min: w.daily.temperature_2m_min[0],
+        sunrise: amsterdamToISO(w.daily.sunrise[0] + ':00'), sunset: amsterdamToISO(w.daily.sunset[0] + ':00'),
+      },
+      rain,
+    };
+  });
+}
+
+// Buienradar: 5-minute radar nowcast for the next 2 hours. Lines look like "077|10:05".
+async function buienradarRain() {
+  const { lat, lon } = config.location;
+  const txt = await getText(`https://gpsgadget.buienradar.nl/data/raintext?lat=${lat.toFixed(2)}&lon=${lon.toFixed(2)}`);
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(new Date());
+  let prevMin = -1, dayShift = 0;
+  const points = txt.trim().split(/\r?\n/).map((line) => {
+    const [v, hhmm] = line.split('|');
+    const [h, m] = hhmm.trim().split(':').map(Number);
+    const mins = h * 60 + m;
+    if (mins < prevMin) dayShift = 1; // crossed midnight
+    prevMin = mins;
+    const d = new Date(today + 'T00:00:00Z');
+    d.setUTCDate(d.getUTCDate() + dayShift);
+    const local = d.toISOString().slice(0, 10) + `T${hhmm.trim()}:00`;
+    const val = Number(v);
+    return { time: amsterdamToISO(local), mmh: val === 0 ? 0 : Math.round(Math.pow(10, (val - 109) / 32) * 100) / 100 };
+  });
+  if (!points.length) throw new Error('empty Buienradar response');
+  return { source: 'Buienradar', stepMinutes: 5, points };
+}
+
+// ---------------------------------------------------------------- smart home (Home Assistant or demo)
+const ha = { ...(config.homeAssistant || {}) };
+const hasOwnToken = ha.token && !String(ha.token).startsWith('PASTE');
+// As an add-on, talk to Home Assistant through the Supervisor: no token needed.
+if (IN_ADDON && !hasOwnToken) { ha.url = 'http://supervisor/core'; ha.token = process.env.SUPERVISOR_TOKEN; }
+const HA_LIVE = Boolean(ha.url && ha.token && !String(ha.token).startsWith('PASTE'));
+const tiles = config.tiles || [];
+const allowed = new Set(tiles.filter((t) => t.kind !== 'appliance').map((t) => t.entity));
+// entities the dashboard may read (appliance tiles also read a remaining-time sensor)
+const readable = new Set(tiles.flatMap((t) => [t.entity, t.remainingEntity].filter(Boolean)));
+const demoStart = Date.now();
+const demoState = Object.fromEntries(tiles.map((t) => [t.entity, demoInitial(t)]));
+
+function demoInitial(t) {
+  const d = t.entity.split('.')[0];
+  if (t.kind === 'appliance') return { state: 'running', attributes: {} };
+  if (d === 'climate') return { state: 'heat', attributes: { current_temperature: 20.5, temperature: 21 } };
+  if (d === 'sensor') return { state: t.demoValue ?? '21.3', attributes: { unit_of_measurement: t.unit || '°C' } };
+  if (d === 'cover') return { state: 'open', attributes: {} };
+  if (d === 'lock') return { state: 'locked', attributes: {} };
+  if (d === 'scene' || d === 'script') return { state: 'idle', attributes: {} };
+  return { state: Math.random() > 0.5 ? 'on' : 'off', attributes: {} };
+}
+
+async function haFetch(p, opts = {}) {
+  return getJSON(ha.url.replace(/\/$/, '') + p, {
+    ...opts,
+    headers: { Authorization: `Bearer ${ha.token}`, 'Content-Type': 'application/json' },
+  });
+}
+
+async function homeState() {
+  let states;
+  if (HA_LIVE) {
+    const all = await haFetch('/api/states');
+    states = Object.fromEntries(all.filter((s) => readable.has(s.entity_id)).map((s) => [s.entity_id, s]));
+  } else {
+    states = demoState;
+    // demo washer: 12 minutes left when the server starts, then finishes
+    for (const t of tiles.filter((x) => x.kind === 'appliance')) {
+      const left = Math.max(0, 12 - Math.floor((Date.now() - demoStart) / 60e3));
+      states[t.entity] = { state: left > 0 ? 'running' : 'end', attributes: {} };
+      if (t.remainingEntity) states[t.remainingEntity] = { state: String(left), attributes: { unit_of_measurement: 'min' } };
+    }
+  }
+  return {
+    mode: HA_LIVE ? 'live' : 'demo',
+    tiles: tiles.map((t) => ({
+      ...t,
+      state: states[t.entity]?.state ?? 'unavailable',
+      attributes: states[t.entity]?.attributes || {},
+      remaining: t.remainingEntity ? { state: states[t.remainingEntity]?.state, unit: states[t.remainingEntity]?.attributes?.unit_of_measurement } : undefined,
+    })),
+  };
+}
+
+// action: toggle | activate | open | close | lock | unlock | set_temperature (value)
+async function homeAction(entity, action, value) {
+  if (!allowed.has(entity)) throw new Error('Entity not in config: ' + entity);
+  const domain = entity.split('.')[0];
+  const call = {
+    toggle: [domain === 'light' || domain === 'switch' || domain === 'fan' || domain === 'input_boolean' ? domain : 'homeassistant', 'toggle'],
+    activate: [domain, 'turn_on'],
+    open: ['cover', 'open_cover'],
+    close: ['cover', 'close_cover'],
+    lock: ['lock', 'lock'],
+    unlock: ['lock', 'unlock'],
+    set_temperature: ['climate', 'set_temperature'],
+  }[action];
+  if (!call) throw new Error('Unknown action ' + action);
+  const body = { entity_id: entity };
+  if (action === 'set_temperature') body.temperature = Number(value);
+
+  if (HA_LIVE) {
+    await haFetch(`/api/services/${call[0]}/${call[1]}`, { method: 'POST', body: JSON.stringify(body) });
+    return;
+  }
+  const s = demoState[entity];
+  if (action === 'toggle') s.state = s.state === 'on' ? 'off' : 'on';
+  if (action === 'open') s.state = 'open';
+  if (action === 'close') s.state = 'closed';
+  if (action === 'lock') s.state = 'locked';
+  if (action === 'unlock') s.state = 'unlocked';
+  if (action === 'set_temperature') s.attributes.temperature = Number(value);
+}
+
+// ---------------------------------------------------------------- mock data (MOCK=1)
+function mockFerries() {
+  const now = Date.now();
+  const deps = [];
+  const add = (line, destination, firstMin, every) => {
+    for (let m = firstMin; m < 90; m += every) {
+      const planned = new Date(Math.ceil((now + m * 60e3) / 60e3) * 60e3);
+      const delay = m < 20 && line === 'F7' ? 2 : 0;
+      deps.push({ line, destination, planned: planned.toISOString(), expected: new Date(planned.getTime() + delay * 60e3).toISOString(), status: m < 20 ? 'DRIVING' : 'PLANNED', realtime: m < 20, cancelled: false });
+    }
+  };
+  add('F7', 'Centraal Station', 4, 15);
+  add('F4', 'Pontsteiger', 9, 15);
+  deps.sort((a, b) => a.expected.localeCompare(b.expected));
+  return { updated: new Date().toISOString(), departures: deps, mock: true };
+}
+
+function mockWeather() {
+  const now = new Date();
+  const start = Math.floor(now.getTime() / 300e3) * 300e3;
+  const points = Array.from({ length: 24 }, (_, i) => {
+    const x = i - 11;
+    return { time: new Date(start + i * 300e3).toISOString(), mmh: i > 6 && i < 17 ? Math.max(0, +(2.4 - x * x * 0.08).toFixed(2)) : 0 };
+  });
+  const hourly = Array.from({ length: 13 }, (_, i) => ({
+    time: new Date(Math.floor(now / 3600e3) * 3600e3 + i * 3600e3).toISOString(),
+    temp: Math.round((6 + Math.sin(i / 3) * 2) * 10) / 10, pop: [10, 20, 65, 80, 40, 20, 10, 5, 5, 10, 30, 40, 30][i],
+    code: [3, 3, 61, 63, 61, 3, 2, 1, 1, 2, 3, 3, 3][i], isDay: i < 6 ? 1 : 0,
+  }));
+  return {
+    updated: now.toISOString(), mock: true,
+    current: { temperature_2m: 6.4, apparent_temperature: 2.9, weather_code: 3, is_day: 1, wind_speed_10m: 24, wind_direction_10m: 235, wind_gusts_10m: 48, precipitation: 0, relative_humidity_2m: 84 },
+    hourly,
+    today: { max: 8.1, min: 3.2, sunrise: amsterdamToISO(new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(now) + 'T08:41:00'), sunset: amsterdamToISO(new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(now) + 'T16:27:00') },
+    rain: { source: 'Buienradar', stepMinutes: 5, points },
+  };
+}
+
+// ---------------------------------------------------------------- http
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json', '.json': 'application/json' };
+
+function send(res, code, obj) {
+  res.writeHead(code, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+  res.end(JSON.stringify(obj));
+}
+
+async function readBody(req) {
+  let b = '';
+  for await (const c of req) { b += c; if (b.length > 1e4) throw new Error('body too large'); }
+  return b ? JSON.parse(b) : {};
+}
+
+const server = http.createServer(async (req, res) => {
+  const url = new URL(req.url, 'http://x');
+  try {
+    if (url.pathname === '/api/config') return send(res, 200, { title: config.title, location: config.location, ferry: { lines: config.ferry?.lines || [], walkMinutes: config.ferry?.walkMinutes || 0 } });
+    if (url.pathname === '/api/ferries') return send(res, 200, await ferries());
+    if (url.pathname === '/api/weather') return send(res, 200, await weather());
+    if (url.pathname === '/api/home' && req.method === 'GET') return send(res, 200, await homeState());
+    if (url.pathname === '/api/home/action' && req.method === 'POST') {
+      const { entity, action, value } = await readBody(req);
+      await homeAction(entity, action, value);
+      return send(res, 200, await homeState());
+    }
+    // static files
+    let file = path.normalize(path.join(ROOT, 'public', url.pathname === '/' ? 'index.html' : url.pathname));
+    if (!file.startsWith(path.join(ROOT, 'public'))) return send(res, 403, { error: 'forbidden' });
+    fs.readFile(file, (err, data) => {
+      if (err) return send(res, 404, { error: 'not found' });
+      res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
+      res.end(data);
+    });
+  } catch (e) {
+    console.error(url.pathname, e.message);
+    send(res, 502, { error: e.message });
+  }
+});
+
+server.listen(PORT, () => {
+  console.log(`Dashboard on http://localhost:${PORT}  (config: ${CONFIG_PATH}, home: ${HA_LIVE ? 'Home Assistant' : 'demo'}${MOCK ? ', MOCK data' : ''})`);
+});

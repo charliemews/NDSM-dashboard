@@ -1,0 +1,39 @@
+{
+  "title": "Home",
+  "port": 8080,
+  "location": { "name": "NDSM", "lat": 52.401, "lon": 4.892 },
+
+  "ferry": {
+    "stopNameMatch": "NDSM",
+    "timingPointCodes": [],
+    "lines": ["F7", "F4"],
+    "walkMinutes": 6
+  },
+
+  "homeAssistant": {
+    "url": "http://homeassistant.local:8123",
+    "token": "PASTE_A_LONG_LIVED_ACCESS_TOKEN_HERE"
+  },
+
+  "tiles": [
+    { "entity": "light.living_room", "name": "Living room", "icon": "💡" },
+    { "entity": "light.kitchen", "name": "Kitchen", "icon": "💡" },
+    { "entity": "light.bedroom", "name": "Bedroom", "icon": "🛏️" },
+    { "entity": "switch.coffee_machine", "name": "Coffee", "icon": "☕" },
+    { "entity": "climate.thermostat", "name": "Thermostat", "icon": "🌡️" },
+    { "entity": "cover.living_room_blinds", "name": "Blinds", "icon": "🪟" },
+    { "entity": "lock.front_door", "name": "Front door", "icon": "🔒" },
+    { "entity": "scene.movie_night", "name": "Movie night", "icon": "🎬" },
+    { "entity": "scene.all_off", "name": "All off", "icon": "🌙" },
+    {
+      "kind": "appliance",
+      "entity": "sensor.washer_current_status",
+      "remainingEntity": "sensor.washer_remaining_time",
+      "name": "Washing machine",
+      "icon": "🫧",
+      "doneStates": ["end"],
+      "idleStates": ["power_off", "initial", "sleep", "off", "unavailable"]
+    },
+    { "entity": "sensor.balcony_temperature", "name": "Balcony", "icon": "🌿", "unit": "°C", "demoValue": "5.8" }
+  ]
+}

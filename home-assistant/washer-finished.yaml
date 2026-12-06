@@ -1,0 +1,21 @@
+# Home Assistant automation: push a notification when the washing machine finishes.
+# Settings → Automations → Create → ⋮ → Edit in YAML, paste this, then:
+#  - replace sensor.washer_current_status with your washer's status entity
+#    (Settings → Devices → your LG washer: look for "Current status" / "Run state")
+#  - replace notify.mobile_app_your_iphone with your phone
+#    (install the Home Assistant app on your iPhone and log in; it creates this service)
+alias: Washing machine finished
+mode: single
+triggers:
+  - trigger: state
+    entity_id: sensor.washer_current_status
+    to: "end"
+conditions: []
+actions:
+  - action: notify.mobile_app_your_iphone
+    data:
+      title: "🫧 Washing machine"
+      message: "Finished, time to empty it."
+      data:
+        push:
+          interruption-level: time-sensitive
