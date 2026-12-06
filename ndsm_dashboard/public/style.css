@@ -26,7 +26,7 @@ header { display: flex; justify-content: space-between; align-items: flex-end; }
 .muted { color: var(--muted); }
 .small { font-size: 13px; font-weight: 400; }
 
-main { flex: 1; min-height: 0; display: grid; grid-template-columns: 0.95fr 1fr 1.35fr; gap: 14px; }
+main { flex: 1; min-height: 0; display: grid; grid-template-columns: 0.95fr 0.9fr 1.5fr; gap: 14px; }
 .info-col { display: flex; flex-direction: column; gap: 14px; min-height: 0; }
 .info-col .panel { flex: 0 1 auto; }
 #ferry-panel { flex: 1 1 auto; }
@@ -201,8 +201,14 @@ h3 { margin: 18px 0 8px; font-size: 14px; color: var(--muted); font-weight: 600;
 #ferry-panel .f-alert { font-size: 13px; padding: 8px 10px; margin-bottom: 8px; }
 
 /* home is the main column: three tiles across when there's room */
-#home-panel .tiles { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
-#home-panel .tile { min-height: 80px; }
+#home-panel .tiles { grid-template-columns: repeat(3, 1fr); gap: 8px; }
+#home-panel .tile { min-height: 60px; padding: 10px 12px; gap: 10px; border-radius: 16px; }
+#home-panel .tile .ic { font-size: 22px; }
+#home-panel .tile .nm { font-size: 14px; line-height: 1.2; }
+#home-panel .tile .st { font-size: 12px; }
+#home-panel .tile.wide, #home-panel .tile.wide-row { grid-column: 1 / -1; }
+.room-h { grid-column: 1 / -1; font-size: 13px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; margin: 8px 2px -2px; }
+.room-h:first-child { margin-top: 0; }
 
 /* thermostat as one row: name on the left, − 21° + on the right */
 #home-panel .tile.wide:not(.wide-row) { flex-direction: row; align-items: center; justify-content: space-between; min-height: 76px; grid-column: 1 / -1; }
@@ -219,3 +225,17 @@ h3 { margin: 18px 0 8px; font-size: 14px; color: var(--muted); font-weight: 600;
 .player.slim .vol { flex: 1; margin: 0; }
 .player.slim .vol, .player.slim .vol input { min-width: 0; }
 .player.slim .vol input { width: 100%; }
+
+/* start music */
+.starts { display: flex; flex-wrap: wrap; gap: 8px; }
+.start { text-decoration: none; color: var(--text); background: var(--panel-2); border-radius: 99px; padding: 9px 14px; font-size: 14px; font-weight: 600; }
+.start:active { background: var(--accent); color: #000; }
+.start.ghost { background: none; box-shadow: inset 0 0 0 1.5px var(--panel-2); color: var(--muted); }
+
+#home-panel { padding-left: 14px; padding-right: 14px; }
+#home-panel .tile { gap: 8px; }
+#home-panel .tile .ic { font-size: 20px; }
+#home-panel .tile:not(.wide):not(.wide-row) .nm { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#home-panel .tile:not(.wide):not(.wide-row) > div:last-child { min-width: 0; }
+.room-h { margin-top: 6px; }
+.vol input { min-width: 0; width: 100%; }

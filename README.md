@@ -51,7 +51,9 @@ node server.js                                            # or: docker build -t 
 | `ferry.stopNameMatch` | the server finds the stop's codes by matching this name on GVB boat lines |
 | `ferry.timingPointCodes` | optional: pin the stop codes instead (the server logs the ones it finds) |
 | `homeAssistant.url/token` | only needed outside the add-on: HA URL and a long-lived token (Profile → Security) |
-| `tiles` | the entities to show. Only these can be controlled through the server. |
+| `tiles` | the entities to show, each with a `room`. Only these can be controlled through the server. |
+| `roomOrder` | order of the rooms in the Home column (Living room first). A tile without `room` uses its area from Home Assistant. |
+| `musicShortcuts` | start-music buttons: each runs an iPad Shortcut by name (see Music) |
 
 Tile behaviour by domain: `light`/`switch`/`fan`/`input_boolean` toggle; `scene`/`script` run; `climate` gets −/+ for the target temperature; `cover` opens or closes; `lock` locks, and unlocking takes a second tap; `sensor` only displays.
 
@@ -70,6 +72,14 @@ Tile behaviour by domain: `light`/`switch`/`fan`/`input_boolean` toggle; `scene`
 - Speakers playing the same song (e.g. KEF + Bathroom over AirPlay) merge into one card: one set of controls, sent to the first speaker in the group, plus a volume slider per speaker.
 
 **KEF inputs**: the KEF card shows a button for each input the speakers report. Rename them under `sourceLabels` in `config.json`. The example already shows the analog/aux input as "Record player". I haven't seen the exact input names KEF Connector reports, so check them in Developer tools → States (attribute `source_list`) and adjust the labels if needed.
+
+**Starting music**: Home Assistant can't start Apple Music, but an iPad Shortcut can, and the dashboard runs it with one tap. Make it once on the wall iPad:
+1. Open the **Shortcuts** app → **+**, name it exactly as in `musicShortcuts` (example: `Music Living room + Bathroom`).
+2. Add **Set Playback Destination** → choose the KEF.
+3. Add another **Set Playback Destination**, tap *Set* to change it to **Add**, and choose the Bathroom HomePod.
+4. Add **Play Music** and pick a playlist, or **Play** to resume what was playing. Optionally add **Set Volume**.
+
+The first time, the iPad asks to allow opening Shortcuts. Afterwards, the "◀ Home" link in the top-left corner brings you back to the dashboard. **Open Apple Music** opens the Music app for anything else (AirPlay from there).
 
 What works: now playing (title, artist, artwork), play/pause, next/previous, volume and mute.
 Limitation: Home Assistant can't browse Apple Music or start a playlist, so you start music from your phone or with Siri, and control it on the iPad. When music is AirPlayed from an iPhone, a HomePod sometimes reports less track info.

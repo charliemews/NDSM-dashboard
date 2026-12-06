@@ -215,7 +215,7 @@
     const mode = $('home-mode');
     mode.textContent = h.mode === 'live' ? 'Home Assistant' : 'demo';
     mode.className = 'badge' + (h.mode === 'live' ? '' : ' demo');
-    $('tiles').innerHTML = h.tiles.map((t) => {
+    const tileHTML = (t) => {
       const kind = tileKind(t);
       const st = t.state;
       const unavailable = st === 'unavailable' ? ' unavailable' : '';
@@ -237,7 +237,17 @@
       if (kind === 'sensor') label = `${st}${t.attributes.unit_of_measurement || t.unit || ''}`;
       return `<button class="tile${on ? ' on' : ''}${armed[t.entity] ? ' armed' : ''}${unavailable}" ${base}>
         <div class="ic">${t.icon || ''}</div><div><div class="nm">${esc(t.name)}</div><div class="st">${esc(label)}</div></div></button>`;
-    }).join('');
+    };
+    // group by room: config roomOrder first, then in order of appearance; "Other" last
+    const rooms = [];
+    for (const t of h.tiles) if (!rooms.includes(t.room)) rooms.push(t.room);
+    const order = h.roomOrder || [];
+    rooms.sort((a, b) => {
+      const rank = (r) => (order.indexOf(r) >= 0 ? order.indexOf(r) : r === 'Other' ? 999 : 500);
+      return rank(a) - rank(b);
+    });
+    $('tiles').innerHTML = rooms.map((r) =>
+      `<div class="room-h">${esc(r)}</div>` + h.tiles.filter((t) => t.room === r).map(tileHTML).join('')).join('');
     $('tiles').dataset.json = JSON.stringify(h.tiles);
     homeAlerts = alerts;
     renderAlerts();
@@ -359,7 +369,15 @@
         cards.push(p.secondary ? slimRow(p) : idleCard(p));
       }
     }
-    $('music').innerHTML = cards.join('');
+    $('music').innerHTML = startRow() + cards.join('');
+  }
+
+  // Start music: run an iPad Shortcut (plays a playlist on chosen speakers) or open Apple Music.
+  function startRow() {
+    const items = (cfg.musicShortcuts || []).map((m) =>
+      `<a class="start" href="shortcuts://run-shortcut?name=${encodeURIComponent(m.shortcut || m.name)}">${esc(m.icon || '▶')} ${esc(m.name)}</a>`);
+    items.push('<a class="start ghost" href="music://">Open Apple Music</a>');
+    return `<div class="starts">${items.join('')}</div>`;
   }
   $('music').addEventListener('click', (e) => {
     const b = e.target.closest('[data-ma]');

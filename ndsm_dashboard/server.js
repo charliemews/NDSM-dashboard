@@ -256,6 +256,22 @@ async function haFetch(p, opts = {}) {
   });
 }
 
+// Room for each tile: "room" in config.json, else the device's area in Home Assistant.
+async function haAreas() {
+  if (!HA_LIVE) return {};
+  return cached('ha-areas', 10 * 60e3, async () => {
+    const ids = tiles.filter((t) => !t.room).map((t) => t.entity);
+    if (!ids.length) return {};
+    const template = `{% for e in ${JSON.stringify(ids)} %}{{ e }}|{{ area_name(e) or '' }}\n{% endfor %}`;
+    const r = await fetch(ha.url.replace(/\/$/, '') + '/api/template', {
+      method: 'POST', body: JSON.stringify({ template }), signal: AbortSignal.timeout(10000),
+      headers: { Authorization: `Bearer ${ha.token}`, 'Content-Type': 'application/json' },
+    });
+    if (!r.ok) return {};
+    return Object.fromEntries((await r.text()).trim().split('\n').map((l) => l.split('|')).filter((x) => x[1]));
+  }).catch(() => ({}));
+}
+
 async function homeState() {
   let states;
   if (HA_LIVE) {
@@ -270,6 +286,7 @@ async function homeState() {
       if (t.remainingEntity) states[t.remainingEntity] = { state: String(left), attributes: { unit_of_measurement: 'min' } };
     }
   }
+  const areas = await haAreas();
   return {
     mode: HA_LIVE ? 'live' : 'demo',
     music: music.map((m) => {
@@ -284,8 +301,10 @@ async function homeState() {
         art: a.entity_picture ? `/api/art?entity=${encodeURIComponent(m.entity)}&v=${encodeURIComponent(a.media_title || '')}` : null,
       };
     }),
+    roomOrder: config.roomOrder || [],
     tiles: tiles.map((t) => ({
       ...t,
+      room: t.room || areas[t.entity] || 'Other',
       state: states[t.entity]?.state ?? 'unavailable',
       attributes: states[t.entity]?.attributes || {},
       remaining: t.remainingEntity ? { state: states[t.remainingEntity]?.state, unit: states[t.remainingEntity]?.attributes?.unit_of_measurement } : undefined,
@@ -425,7 +444,7 @@ async function readBody(req) {
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
   try {
-    if (url.pathname === '/api/config') return send(res, 200, { title: config.title, location: config.location, ferry: { lines: config.ferry?.lines || [], walkMinutes: config.ferry?.walkMinutes || 0 }, screensaver: config.screensaver || {}, share: sharePublic(), sourceLabels: config.sourceLabels || {} });
+    if (url.pathname === '/api/config') return send(res, 200, { title: config.title, location: config.location, ferry: { lines: config.ferry?.lines || [], walkMinutes: config.ferry?.walkMinutes || 0 }, screensaver: config.screensaver || {}, musicShortcuts: config.musicShortcuts || [], share: sharePublic(), sourceLabels: config.sourceLabels || {} });
     if (url.pathname === '/api/qr') {
       const item = share[Number(url.searchParams.get('i'))];
       if (!item) return send(res, 404, { error: 'no such QR code' });

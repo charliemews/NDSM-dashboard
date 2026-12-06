@@ -1,58 +1,165 @@
 {
   "title": "Home",
   "port": 8080,
-  "location": { "name": "NDSM", "lat": 52.401, "lon": 4.892 },
-
+  "location": {
+    "name": "NDSM",
+    "lat": 52.401,
+    "lon": 4.892
+  },
   "ferry": {
     "stopNameMatch": "NDSM",
     "timingPointCodes": [],
-    "lines": ["F7", "F4"],
+    "lines": [
+      "F7",
+      "F4"
+    ],
     "walkMinutes": 6
   },
-
   "screensaver": {
     "idleMinutes": 10,
     "nightStart": "23:00",
     "nightEnd": "07:00",
     "nightIdleMinutes": 1
   },
-
   "music": [
-    { "entity": "media_player.kef_ls50_wireless_ii", "name": "KEF", "icon": "🎛️" },
-    { "entity": "media_player.bathroom_homepod", "name": "Bathroom", "icon": "🛁" },
-    { "entity": "media_player.living_room_homepod", "name": "HomePod", "icon": "🔊", "secondary": true }
+    {
+      "entity": "media_player.kef_ls50_wireless_ii",
+      "name": "KEF",
+      "icon": "🎛️"
+    },
+    {
+      "entity": "media_player.bathroom_homepod",
+      "name": "Bathroom",
+      "icon": "🛁"
+    },
+    {
+      "entity": "media_player.living_room_homepod",
+      "name": "HomePod",
+      "icon": "🔊",
+      "secondary": true
+    }
   ],
-
-  "sourceLabels": { "analog": "Record player", "aux": "Record player", "tv": "TV", "wifi": "Wi-Fi", "optic": "Optical" },
-
+  "musicShortcuts": [
+    {
+      "name": "Living room + Bathroom",
+      "shortcut": "Music Living room + Bathroom",
+      "icon": "▶"
+    }
+  ],
+  "sourceLabels": {
+    "analog": "Record player",
+    "aux": "Record player",
+    "tv": "TV",
+    "wifi": "Wi-Fi",
+    "optic": "Optical"
+  },
   "share": [
-    { "type": "wifi", "title": "Wi-Fi", "subtitle": "Point your camera here to join", "ssid": "YOUR_WIFI_NAME", "password": "YOUR_WIFI_PASSWORD", "showPassword": true }
+    {
+      "type": "wifi",
+      "title": "Wi-Fi",
+      "subtitle": "Point your camera here to join",
+      "ssid": "YOUR_WIFI_NAME",
+      "password": "YOUR_WIFI_PASSWORD",
+      "showPassword": true
+    }
   ],
-
   "homeAssistant": {
     "url": "http://homeassistant.local:8123",
     "token": "PASTE_A_LONG_LIVED_ACCESS_TOKEN_HERE"
   },
-
   "tiles": [
-    { "entity": "light.living_room", "name": "Living room", "icon": "💡" },
-    { "entity": "light.kitchen", "name": "Kitchen", "icon": "💡" },
-    { "entity": "light.bedroom", "name": "Bedroom", "icon": "🛏️" },
-    { "entity": "switch.coffee_machine", "name": "Coffee", "icon": "☕" },
-    { "entity": "climate.thermostat", "name": "Thermostat", "icon": "🌡️" },
-    { "entity": "cover.living_room_blinds", "name": "Blinds", "icon": "🪟" },
-    { "entity": "lock.front_door", "name": "Front door", "icon": "🔒" },
-    { "entity": "scene.movie_night", "name": "Movie night", "icon": "🎬" },
-    { "entity": "scene.all_off", "name": "All off", "icon": "🌙" },
     {
+      "room": "Living room",
+      "entity": "light.living_room",
+      "name": "Ceiling",
+      "icon": "💡"
+    },
+    {
+      "room": "Living room",
+      "entity": "light.floor_lamp",
+      "name": "Floor lamp",
+      "icon": "🛋️"
+    },
+    {
+      "room": "Living room",
+      "entity": "cover.living_room_blinds",
+      "name": "Blinds",
+      "icon": "🪟"
+    },
+    {
+      "room": "Living room",
+      "entity": "scene.movie_night",
+      "name": "Movie night",
+      "icon": "🎬"
+    },
+    {
+      "room": "Kitchen",
+      "entity": "light.kitchen",
+      "name": "Lights",
+      "icon": "💡"
+    },
+    {
+      "room": "Kitchen",
+      "entity": "switch.coffee_machine",
+      "name": "Coffee",
+      "icon": "☕"
+    },
+    {
+      "room": "Bedroom",
+      "entity": "light.bedroom",
+      "name": "Light",
+      "icon": "🛏️"
+    },
+    {
+      "room": "Bathroom",
       "kind": "appliance",
       "entity": "sensor.washer_current_status",
       "remainingEntity": "sensor.washer_remaining_time",
       "name": "Washing machine",
       "icon": "🫧",
-      "doneStates": ["end"],
-      "idleStates": ["power_off", "initial", "sleep", "off", "unavailable"]
+      "doneStates": [
+        "end"
+      ],
+      "idleStates": [
+        "power_off",
+        "initial",
+        "sleep",
+        "off",
+        "unavailable"
+      ]
     },
-    { "entity": "sensor.balcony_temperature", "name": "Balcony", "icon": "🌿", "unit": "°C", "demoValue": "5.8" }
+    {
+      "room": "Whole home",
+      "entity": "climate.thermostat",
+      "name": "Thermostat",
+      "icon": "🌡️"
+    },
+    {
+      "room": "Whole home",
+      "entity": "lock.front_door",
+      "name": "Front door",
+      "icon": "🔒"
+    },
+    {
+      "room": "Whole home",
+      "entity": "scene.all_off",
+      "name": "All off",
+      "icon": "🌙"
+    },
+    {
+      "room": "Whole home",
+      "entity": "sensor.balcony_temperature",
+      "name": "Balcony",
+      "icon": "🌿",
+      "unit": "°C",
+      "demoValue": "5.8"
+    }
+  ],
+  "roomOrder": [
+    "Living room",
+    "Kitchen",
+    "Bedroom",
+    "Bathroom",
+    "Whole home"
   ]
 }
