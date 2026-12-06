@@ -25,17 +25,17 @@
     {
       "entity": "media_player.kef_ls50_wireless_ii",
       "name": "KEF",
-      "icon": "🎛️"
+      "icon": "speaker"
     },
     {
       "entity": "media_player.bathroom_homepod",
       "name": "Bathroom",
-      "icon": "🛁"
+      "icon": "bath"
     },
     {
       "entity": "media_player.living_room_homepod",
       "name": "HomePod",
-      "icon": "🔊",
+      "icon": "speaker",
       "secondary": true
     }
   ],
@@ -43,7 +43,7 @@
     {
       "name": "Living room + Bathroom",
       "shortcut": "Music Living room + Bathroom",
-      "icon": "▶"
+      "icon": "play"
     }
   ],
   "sourceLabels": {
@@ -72,43 +72,43 @@
       "room": "Living room",
       "entity": "light.living_room",
       "name": "Ceiling",
-      "icon": "💡"
+      "icon": "lightbulb"
     },
     {
       "room": "Living room",
       "entity": "light.floor_lamp",
       "name": "Floor lamp",
-      "icon": "🛋️"
+      "icon": "lamp-floor"
     },
     {
       "room": "Living room",
       "entity": "cover.living_room_blinds",
       "name": "Blinds",
-      "icon": "🪟"
+      "icon": "blinds"
     },
     {
       "room": "Living room",
       "entity": "scene.movie_night",
       "name": "Movie night",
-      "icon": "🎬"
+      "icon": "clapperboard"
     },
     {
       "room": "Kitchen",
       "entity": "light.kitchen",
       "name": "Lights",
-      "icon": "💡"
+      "icon": "lightbulb"
     },
     {
       "room": "Kitchen",
       "entity": "switch.coffee_machine",
       "name": "Coffee",
-      "icon": "☕"
+      "icon": "coffee"
     },
     {
       "room": "Bedroom",
       "entity": "light.bedroom",
       "name": "Light",
-      "icon": "🛏️"
+      "icon": "bed-double"
     },
     {
       "room": "Bathroom",
@@ -116,7 +116,7 @@
       "entity": "sensor.washer_current_status",
       "remainingEntity": "sensor.washer_remaining_time",
       "name": "Washing machine",
-      "icon": "🫧",
+      "icon": "washing-machine",
       "doneStates": [
         "end"
       ],
@@ -132,25 +132,25 @@
       "room": "Whole home",
       "entity": "climate.thermostat",
       "name": "Thermostat",
-      "icon": "🌡️"
+      "icon": "thermometer"
     },
     {
       "room": "Whole home",
       "entity": "lock.front_door",
       "name": "Front door",
-      "icon": "🔒"
+      "icon": "lock"
     },
     {
       "room": "Whole home",
       "entity": "scene.all_off",
       "name": "All off",
-      "icon": "🌙"
+      "icon": "moon"
     },
     {
       "room": "Whole home",
       "entity": "sensor.balcony_temperature",
       "name": "Balcony",
-      "icon": "🌿",
+      "icon": "leaf",
       "unit": "°C",
       "demoValue": "5.8"
     }

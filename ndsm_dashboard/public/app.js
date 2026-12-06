@@ -22,6 +22,24 @@
     const parts = Object.entries(errors).map(([k, v]) => `<div class="err">${k}: ${esc(v)}</div>`);
     $('status').innerHTML = parts.join('') || '';
   }
+  // Line icons (Lucide). Config "icon" may be an icon name ("lightbulb") or one of the emoji below.
+  function icon(name, cls = '') {
+    const p = (window.ICONS || {})[name];
+    return p ? `<svg class="i ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>` : '';
+  }
+  const EMOJI = { '💡': 'lightbulb', '🛋️': 'lamp-floor', '🪟': 'blinds', '🎬': 'clapperboard', '☕': 'coffee', '🛏️': 'bed-double',
+    '🫧': 'washing-machine', '🌡️': 'thermometer', '🔒': 'lock', '🌙': 'moon', '🌿': 'leaf', '🔊': 'speaker', '🎛️': 'speaker',
+    '🛁': 'bath', '▶': 'play', '📻': 'radio', '📺': 'tv', '🔌': 'power', '✨': 'sparkles' };
+  const DOMAIN_ICON = { light: 'lightbulb', switch: 'power', fan: 'wind', input_boolean: 'power', scene: 'sparkles', script: 'sparkles',
+    climate: 'thermometer', cover: 'blinds', lock: 'lock', sensor: 'thermometer', media_player: 'speaker' };
+  function itemIcon(t) {
+    const v = t.icon;
+    if (v && window.ICONS && window.ICONS[v]) return icon(v);
+    if (v && EMOJI[v]) return icon(EMOJI[v]);
+    if (v) return `<span class="emoji">${esc(v)}</span>`;
+    return icon(t.kind === 'appliance' ? 'washing-machine' : DOMAIN_ICON[String(t.entity).split('.')[0]] || 'sparkles');
+  }
+
   function esc(s) { return String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
 
   // ------------------------------------------------------------ clock
@@ -32,16 +50,17 @@
   }
 
   // ------------------------------------------------------------ weather
+  // WMO weather codes -> [text, day icon, night icon]
   const WMO = {
-    0: ['Clear', '☀️', '🌙'], 1: ['Mostly clear', '🌤️', '🌙'], 2: ['Partly cloudy', '⛅', '☁️'], 3: ['Overcast', '☁️', '☁️'],
-    45: ['Fog', '🌫️'], 48: ['Freezing fog', '🌫️'],
-    51: ['Light drizzle', '🌦️'], 53: ['Drizzle', '🌦️'], 55: ['Heavy drizzle', '🌧️'], 56: ['Freezing drizzle', '🌧️'], 57: ['Freezing drizzle', '🌧️'],
-    61: ['Light rain', '🌦️'], 63: ['Rain', '🌧️'], 65: ['Heavy rain', '🌧️'], 66: ['Freezing rain', '🌧️'], 67: ['Freezing rain', '🌧️'],
-    71: ['Light snow', '🌨️'], 73: ['Snow', '🌨️'], 75: ['Heavy snow', '❄️'], 77: ['Snow grains', '🌨️'],
-    80: ['Showers', '🌦️'], 81: ['Showers', '🌧️'], 82: ['Violent showers', '⛈️'], 85: ['Snow showers', '🌨️'], 86: ['Snow showers', '❄️'],
-    95: ['Thunderstorm', '⛈️'], 96: ['Thunderstorm, hail', '⛈️'], 99: ['Thunderstorm, hail', '⛈️'],
+    0: ['Clear', 'sun', 'moon'], 1: ['Mostly clear', 'cloud-sun', 'cloud-moon'], 2: ['Partly cloudy', 'cloud-sun', 'cloud-moon'], 3: ['Overcast', 'cloud'],
+    45: ['Fog', 'cloud-fog'], 48: ['Freezing fog', 'cloud-fog'],
+    51: ['Light drizzle', 'cloud-drizzle'], 53: ['Drizzle', 'cloud-drizzle'], 55: ['Heavy drizzle', 'cloud-drizzle'], 56: ['Freezing drizzle', 'cloud-drizzle'], 57: ['Freezing drizzle', 'cloud-drizzle'],
+    61: ['Light rain', 'cloud-rain'], 63: ['Rain', 'cloud-rain'], 65: ['Heavy rain', 'cloud-rain'], 66: ['Freezing rain', 'cloud-rain'], 67: ['Freezing rain', 'cloud-rain'],
+    71: ['Light snow', 'cloud-snow'], 73: ['Snow', 'cloud-snow'], 75: ['Heavy snow', 'snowflake'], 77: ['Snow grains', 'cloud-snow'],
+    80: ['Showers', 'cloud-rain'], 81: ['Showers', 'cloud-rain'], 82: ['Violent showers', 'cloud-lightning'], 85: ['Snow showers', 'cloud-snow'], 86: ['Snow showers', 'snowflake'],
+    95: ['Thunderstorm', 'cloud-lightning'], 96: ['Thunderstorm, hail', 'cloud-lightning'], 99: ['Thunderstorm, hail', 'cloud-lightning'],
   };
-  const wmo = (code, isDay = 1) => { const w = WMO[code] || ['—', '·']; return { text: w[0], icon: (!isDay && w[2]) || w[1] }; };
+  const wmo = (code, isDay = 1) => { const w = WMO[code] || ['—', 'cloud']; return { text: w[0], icon: icon((!isDay && w[2]) || w[1]) }; };
   const compass = (deg) => ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round(deg / 45) % 8];
   const beaufort = (kmh) => [1, 6, 12, 20, 29, 39, 50, 62, 75, 89, 103, 118].findIndex((v) => kmh < v) === -1 ? 12 : [1, 6, 12, 20, 29, 39, 50, 62, 75, 89, 103, 118].findIndex((v) => kmh < v);
 
@@ -50,7 +69,7 @@
       const w = await api('/api/weather');
       const c = w.current;
       const now = wmo(c.weather_code, c.is_day);
-      $('w-icon').textContent = now.icon;
+      $('w-icon').innerHTML = now.icon;
       $('w-temp').textContent = Math.round(c.temperature_2m) + '°';
       $('w-desc').textContent = `${now.text}, feels ${Math.round(c.apparent_temperature)}°`;
       $('w-details').innerHTML =
@@ -68,14 +87,16 @@
   }
 
   function renderRain(rain) {
-    const pts = rain.points;
-    const WET = 0.1;
     const now = Date.now();
+    // Skip forecast points that have already passed (e.g. after a long network outage).
+    const pts = rain.points.filter((p) => new Date(p.time) > now - 5 * 60e3);
+    const WET = 0.1;
     const firstWet = pts.find((p) => p.mmh >= WET);
     const wetNow = pts[0] && pts[0].mmh >= WET;
     const mins = (p) => Math.max(0, Math.round((new Date(p.time) - now) / 60e3));
     let text;
-    if (!firstWet) text = 'Dry for the next 2 hours';
+    if (!pts.length) text = 'Rain forecast out of date';
+    else if (!firstWet) text = 'Dry for the next 2 hours';
     else if (wetNow) {
       const dry = pts.find((p) => p.mmh < WET);
       text = dry ? `Raining now · dry in ~${mins(dry)} min (${fmtTime(dry.time)})` : 'Raining for the next 2 hours';
@@ -93,9 +114,9 @@
     const scale = (mm) => mm <= 0 ? 0 : Math.min(1, Math.log10(1 + mm * 3) / Math.log10(1 + 10 * 3));
     const bars = pts.map((p, i) => {
       const h = scale(p.mmh) * (H - 8);
-      return `<rect x="${i * bw + 1}" y="${H - h}" width="${bw - 2}" height="${h}" rx="2" fill="#4ea1ff" opacity="${0.45 + scale(p.mmh) * 0.55}"/>`;
+      return `<rect x="${i * bw + 1}" y="${H - h}" width="${bw - 2}" height="${h}" rx="2" style="fill:var(--blue)" opacity="${0.45 + scale(p.mmh) * 0.55}"/>`;
     }).join('');
-    const grid = [1, 4].map((mm) => `<line x1="0" x2="${W}" y1="${H - scale(mm) * (H - 8)}" y2="${H - scale(mm) * (H - 8)}" stroke="#2c3340" stroke-dasharray="3 3"/>`).join('');
+    const grid = [1, 4].map((mm) => `<line x1="0" x2="${W}" y1="${H - scale(mm) * (H - 8)}" y2="${H - scale(mm) * (H - 8)}" stroke="rgba(239,232,220,.1)" stroke-dasharray="3 3"/>`).join('');
     $('rain-chart').innerHTML = grid + bars;
     const last = pts[pts.length - 1];
     $('rain-axis').innerHTML = `<span>now</span><span>${fmtTime(pts[Math.floor(n / 2)].time)}</span><span>${fmtTime(last.time)}</span><span>${rain.source}</span>`;
@@ -113,7 +134,7 @@
   function renderFerries() {
     if (!ferryData) return;
     $('ferry-alerts').innerHTML = (ferryData.alerts || []).map((a) =>
-      `<div class="f-alert ${a.level}"><span>${a.level === 'warn' ? '⚠️' : 'ℹ️'}</span><span>${esc(a.text)}${a.source ? `<span class="src">${esc(a.source)} service message</span>` : ''}</span></div>`).join('');
+      `<div class="f-alert ${a.level}"><span>${icon(a.level === 'warn' ? 'triangle-alert' : 'info')}</span><span>${esc(a.text)}${a.source ? `<span class="src">${esc(a.source)} service message</span>` : ''}</span></div>`).join('');
     renderAlerts();
     const now = Date.now();
     const walk = cfg.ferry.walkMinutes || 0;
@@ -199,13 +220,13 @@
     const left = remainingMinutes(t.remaining);
     const pretty = (s) => String(s).replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
     let label, cls = '';
-    if (done) { label = dismissed[t.entity] ? 'Finished' : 'Finished ✓ · tap to clear'; cls = dismissed[t.entity] ? '' : ' done'; }
+    if (done) { label = dismissed[t.entity] ? 'Finished' : 'Finished · tap to clear'; cls = dismissed[t.entity] ? '' : ' done'; }
     else if (idle) label = 'Off';
     else {
       cls = ' on';
       label = pretty(t.state) + (left != null ? ` · ${left} min left · ready ${fmtTime(Date.now() + left * 60e3)}` : '');
     }
-    return { html: `<button class="tile wide-row${cls}" ${base}><div class="ic">${t.icon || ''}</div>
+    return { html: `<button class="tile wide-row${cls}" ${base}><div class="ic">${itemIcon(t)}</div>
       <div><div class="nm">${esc(t.name)}</div><div class="st">${esc(label)}</div></div></button>`,
       alert: done && !dismissed[t.entity] ? t.name : null };
   }
@@ -225,8 +246,8 @@
         const target = t.attributes.temperature ?? '--';
         const cur = t.attributes.current_temperature;
         return `<div class="tile wide${unavailable}" ${base}>
-          <div class="nm">${t.icon || ''} ${esc(t.name)} <span class="st">${cur != null ? 'now ' + cur + '°' : ''} · ${esc(st)}</span></div>
-          <div class="climate"><button data-step="-0.5">−</button><div class="target">${target}°</div><button data-step="0.5">+</button></div>
+          <div class="nm"><span class="ic-inline">${itemIcon(t)}</span>${esc(t.name)} <span class="st">${cur != null ? 'now ' + cur + '°' : ''} · ${esc(st)}</span></div>
+          <div class="climate"><button data-step="-0.5" aria-label="Lower">${icon('minus')}</button><div class="target">${target}°</div><button data-step="0.5" aria-label="Higher">${icon('plus')}</button></div>
         </div>`;
       }
       let label = st, on = false;
@@ -236,7 +257,7 @@
       if (kind === 'lock') { on = st === 'unlocked'; label = armed[t.entity] ? 'Tap again to unlock' : st[0].toUpperCase() + st.slice(1); }
       if (kind === 'sensor') label = `${st}${t.attributes.unit_of_measurement || t.unit || ''}`;
       return `<button class="tile${on ? ' on' : ''}${armed[t.entity] ? ' armed' : ''}${unavailable}" ${base}>
-        <div class="ic">${t.icon || ''}</div><div><div class="nm">${esc(t.name)}</div><div class="st">${esc(label)}</div></div></button>`;
+        <div class="ic">${itemIcon(t)}</div><div><div class="nm">${esc(t.name)}</div><div class="st">${esc(label)}</div></div></button>`;
     };
     // group by room: config roomOrder first, then in order of appearance; "Other" last
     const rooms = [];
@@ -293,8 +314,8 @@
 
   // ------------------------------------------------------------ header alerts (washer, ferry disruption)
   function alertsHTML() {
-    const out = homeAlerts.map((n) => `<div class="alert">✅ ${esc(n)} is finished</div>`);
-    if (ferryData && (ferryData.alerts || []).some((a) => a.level === 'warn')) out.push('<div class="alert warn">⚠️ Ferry disruption</div>');
+    const out = homeAlerts.map((n) => `<div class="alert">${icon('circle-check')} ${esc(n)} is finished</div>`);
+    if (ferryData && (ferryData.alerts || []).some((a) => a.level === 'warn')) out.push(`<div class="alert warn">${icon('triangle-alert')} Ferry disruption</div>`);
     return out.join('');
   }
   function renderAlerts() { $('alerts').innerHTML = alertsHTML(); renderSaver(); }
@@ -316,7 +337,7 @@
 
   function volRow(p, labelled) {
     const vol = Math.round((p.volume ?? 0) * 100);
-    return `<div class="vol">${labelled ? `<span class="vname">${esc(p.name)}</span>` : ''}<button data-ma="mute" data-e="${esc(p.entity)}">${p.muted ? '🔇' : '🔈'}</button>
+    return `<div class="vol">${labelled ? `<span class="vname">${esc(p.name)}</span>` : ''}<button data-ma="mute" data-e="${esc(p.entity)}">${icon(p.muted ? 'volume-x' : 'volume-1')}</button>
       <input type="range" min="0" max="100" value="${vol}" data-e="${esc(p.entity)}" ${p.state === 'unavailable' || p.state === 'off' ? 'disabled' : ''}></div>`;
   }
   function srcRow(p) {
@@ -326,24 +347,25 @@
   function nowPlayingCard(members) {
     const p = members[0]; // commands go to the first (main) speaker of the group
     const names = members.map((m) => m.name).join(' + ');
-    const art = p.art ? `<img class="art" src="${esc(p.art)}" alt="" onerror="this.outerHTML='<div class=art>🎵</div>'">` : '<div class="art">🎵</div>';
+    // music icon behind the artwork; if the artwork fails to load it just disappears
+    const art = `<div class="art">${icon('music')}${p.art ? `<img src="${esc(p.art)}" alt="" onerror="this.remove()">` : ''}</div>`;
     return `<div class="player${p.state === 'playing' ? ' playing' : ''}">
-      <div class="p-head"><b>${p.icon || ''} ${esc(names)}</b><span>${esc(STATUS[p.state] || p.state)}${p.app ? ' · ' + esc(p.app) : ''}</span></div>
+      <div class="p-head"><b>${itemIcon(p)} ${esc(names)}</b><span>${esc(STATUS[p.state] || p.state)}${p.app ? ' · ' + esc(p.app) : ''}</span></div>
       <div class="np">${art}<div><div class="title">${esc(p.title)}</div><div class="artist">${esc(p.artist || '')}</div></div></div>
       <div class="controls">
-        <button data-ma="previous" data-e="${esc(p.entity)}">⏮</button>
-        <button class="main" data-ma="play_pause" data-e="${esc(p.entity)}">${p.state === 'playing' ? '⏸' : '▶'}</button>
-        <button data-ma="next" data-e="${esc(p.entity)}">⏭</button>
+        <button data-ma="previous" data-e="${esc(p.entity)}" aria-label="Previous">${icon('skip-back')}</button>
+        <button class="main" data-ma="play_pause" data-e="${esc(p.entity)}" aria-label="Play or pause">${icon(p.state === 'playing' ? 'pause' : 'play')}</button>
+        <button data-ma="next" data-e="${esc(p.entity)}" aria-label="Next">${icon('skip-forward')}</button>
       </div>
       ${members.map((m) => volRow(m, members.length > 1)).join('')}
       ${members.map(srcRow).join('')}</div>`;
   }
   function idleCard(p) {
-    return `<div class="player compact${onInput(p) ? ' on-input' : ''}"><div class="p-head"><b>${p.icon || ''} ${esc(p.name)}</b>
+    return `<div class="player compact${onInput(p) ? ' on-input' : ''}"><div class="p-head"><b>${itemIcon(p)} ${esc(p.name)}</b>
       <span>${esc(onInput(p) ? srcLabel(p.source) : STATUS[p.state] || p.state)}</span></div>${volRow(p)}${srcRow(p)}</div>`;
   }
   function slimRow(p) {
-    return `<div class="player slim"><b>${p.icon || ''} ${esc(p.name)}</b><span class="muted">${esc(STATUS[p.state] || p.state)}</span>${volRow(p)}</div>`;
+    return `<div class="player slim"><b>${itemIcon(p)} ${esc(p.name)}</b><span class="muted">${esc(STATUS[p.state] || p.state)}</span>${volRow(p)}</div>`;
   }
 
   function renderMusic(players) {
@@ -375,7 +397,7 @@
   // Start music: run an iPad Shortcut (plays a playlist on chosen speakers) or open Apple Music.
   function startRow() {
     const items = (cfg.musicShortcuts || []).map((m) =>
-      `<a class="start" href="shortcuts://run-shortcut?name=${encodeURIComponent(m.shortcut || m.name)}">${esc(m.icon || '▶')} ${esc(m.name)}</a>`);
+      `<a class="start" href="shortcuts://run-shortcut?name=${encodeURIComponent(m.shortcut || m.name)}">${itemIcon({ icon: m.icon || 'play', entity: 'script.x' })} ${esc(m.name)}</a>`);
     items.push('<a class="start ghost" href="music://">Open Apple Music</a>');
     return `<div class="starts">${items.join('')}</div>`;
   }
@@ -489,6 +511,8 @@
   });
 
   // ------------------------------------------------------------ start
+  $('dim-btn').innerHTML = icon('moon');
+  $('share-btn').innerHTML = icon('qr-code');
   function loadAll() { loadWeather(); loadFerries(); loadHome(); }
   (async () => {
     try { cfg = await api('/api/config'); } catch {}

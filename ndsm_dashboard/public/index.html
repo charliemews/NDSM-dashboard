@@ -7,7 +7,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Home">
-  <meta name="theme-color" content="#0e1116">
+  <meta name="theme-color" content="#141815">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="apple-touch-icon" href="/icon.svg">
   <link rel="stylesheet" href="/style.css">
@@ -22,10 +22,8 @@
     <div id="alerts" class="alerts"></div>
     <div class="head-right">
       <div id="status" class="status muted"></div>
-      <button id="share-btn" class="icon-btn" aria-label="Wi-Fi and QR codes" hidden>
-        <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><path d="M3 3h8v8H3zm2 2v4h4V5zm8-2h8v8h-8zm2 2v4h4V5zM3 13h8v8H3zm2 2v4h4v-4zm8-2h3v3h-3zm3 3h2v2h-2zm2-3h3v3h-3zm-5 5h3v3h-3zm5 0h3v3h-3z"/></svg>
-      </button>
-      <button id="dim-btn" class="icon-btn" aria-label="Dim screen">🌙</button>
+      <button id="share-btn" class="icon-btn" aria-label="Wi-Fi QR code" hidden></button>
+      <button id="dim-btn" class="icon-btn" aria-label="Dim screen"></button>
     </div>
   </header>
 
@@ -80,6 +78,7 @@
     <div class="share-hint">Tap anywhere to close</div>
   </div>
 
+  <script src="/icons.js"></script>
   <script src="/app.js"></script>
 </body>
 </html>

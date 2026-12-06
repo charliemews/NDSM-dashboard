@@ -78,7 +78,7 @@ On first start, the add-on creates `config.json` in the **`addon_configs`** Samb
 - [ ] If the dashboard doesn't load after a change, the file probably has a typo, like a missing comma or quote. The add-on **Log** says which line.
 
 What to fill in:
-- [ ] **`tiles`**: your devices, each with a `room`, a short `name` and an `icon` (emoji).
+- [ ] **`tiles`**: your devices, each with a `room`, a short `name` and an `icon` (see [Icons](#icons)).
 - [ ] **The washing machine tile**: its status and remaining-time sensors.
 - [ ] **`music`**: KEF first, then the Bathroom HomePod, then the living room HomePod with `"secondary": true`.
 - [ ] **`share`**: your Wi-Fi name and password, preferably a guest network.
@@ -137,14 +137,14 @@ What to fill in:
 | `screensaver.nightStart` / `nightEnd` | When night mode applies (default 23:00–07:00). |
 | `screensaver.nightIdleMinutes` | Screensaver delay at night. Default 1. |
 | `music` | Speakers, in display order (main speaker first). Each has `entity`, `name` and `icon`. Add `"secondary": true` to show a speaker as a slim volume row unless it's playing. |
-| `musicShortcuts` | Start-music buttons: `{ "name": "button text", "shortcut": "exact Shortcut name", "icon": "▶" }`. |
+| `musicShortcuts` | Start-music buttons: `{ "name": "button text", "shortcut": "exact Shortcut name", "icon": "play" }`. |
 | `sourceLabels` | Friendly names for speaker inputs, e.g. `"analog": "Record player"`. Matching ignores upper and lower case. |
 | `share` | The Wi-Fi QR code: `{ "type": "wifi", "title": "Wi-Fi", "subtitle": "…", "ssid": "network name", "password": "…", "showPassword": true }`. Add `"hidden": true` for a hidden network. |
 | `roomOrder` | Order of the rooms in the Home column, e.g. `["Living room", "Kitchen", "Bedroom", "Bathroom", "Whole home"]`. Rooms not listed come after these; "Other" comes last. |
 | `tiles` | Your devices (see below). Only entities listed here can be controlled through the dashboard. |
 | `homeAssistant.url` / `token` | **Only outside the add-on** (see [Running without the add-on](#running-without-the-add-on)). Leave them as they are in the add-on. |
 
-**Tiles**: `{ "room": "Living room", "entity": "light.living_room", "name": "Ceiling", "icon": "💡" }`. What a tap does depends on the entity type:
+**Tiles**: `{ "room": "Living room", "entity": "light.living_room", "name": "Ceiling", "icon": "lightbulb" }`. What a tap does depends on the entity type:
 
 | Entity | Tile |
 |---|---|
@@ -157,14 +157,24 @@ What to fill in:
 
 If a tile has no `room`, the dashboard uses the device's Area from Home Assistant; failing that, it goes under "Other".
 
+### Icons
+
+The `icon` of a tile, speaker or music button is the name of a line icon:
+
+`bath`, `bed-double`, `blinds`, `bluetooth`, `cable`, `clapperboard`, `cloud`, `coffee`, `disc-3`, `lamp-floor`, `leaf`, `lightbulb`, `lock`, `moon`, `music`, `play`, `power`, `radio`, `ship`, `snowflake`, `sofa`, `sparkles`, `speaker`, `sun`, `sunrise`, `sunset`, `thermometer`, `tv`, `umbrella`, `washing-machine`, `wifi`, `wind`
+
+- Leave `icon` out and the tile gets a default for its type (bulb for lights, lock for locks, and so on).
+- Common emoji (💡 🛋️ 🎬 🔒 🌙 🔊 …) are swapped for the matching line icon automatically. Any other emoji is shown as it is.
+- To add another icon, copy its SVG contents from [lucide.dev](https://lucide.dev) into `ndsm_dashboard/public/icons.js`.
+
 **Washing machine tile**:
 ```json
-{ "room": "Bathroom", "kind": "appliance", "name": "Washing machine", "icon": "🫧",
+{ "room": "Bathroom", "kind": "appliance", "name": "Washing machine", "icon": "washing-machine",
   "entity": "sensor.<washer>_current_status", "remainingEntity": "sensor.<washer>_remaining_time",
   "doneStates": ["end"], "idleStates": ["power_off", "initial", "sleep", "off", "unavailable"] }
 ```
 - **While it runs:** the tile shows the stage, the time left and when it'll be ready.
-- **When the status matches `doneStates`:** the tile turns green and a "Washing machine is finished" banner appears. Tap the tile to clear it.
+- **When the status matches `doneStates`:** the tile turns sage green and a "Washing machine is finished" banner appears. Tap the tile to clear it.
 
 ---
 
@@ -238,3 +248,4 @@ docker build -t ndsm . && docker run -d --restart unless-stopped -p 8080:8080 -v
 - Weather: [Open-Meteo](https://open-meteo.com), free, no key.
 - Rain for the next 2 hours: Buienradar's radar forecast (`gpsgadget.buienradar.nl`).
 - QR codes: drawn on the Pi with [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) (MIT licence), included in `ndsm_dashboard/vendor/`.
+- Icons: [Lucide](https://lucide.dev) (ISC licence), included in `ndsm_dashboard/public/icons.js`.
