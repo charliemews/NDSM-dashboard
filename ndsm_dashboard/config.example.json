@@ -18,9 +18,9 @@
   },
 
   "music": [
-    { "entity": "media_player.living_room_homepod", "name": "Living room", "icon": "🔊" },
-    { "entity": "media_player.bedroom_homepod", "name": "Bedroom", "icon": "🔊" },
-    { "entity": "media_player.kef", "name": "KEF", "icon": "🎛️" }
+    { "entity": "media_player.kef_ls50_wireless_ii", "name": "KEF", "icon": "🎛️" },
+    { "entity": "media_player.bathroom_homepod", "name": "Bathroom", "icon": "🛁" },
+    { "entity": "media_player.living_room_homepod", "name": "HomePod", "icon": "🔊", "secondary": true }
   ],
 
   "sourceLabels": { "analog": "Record player", "aux": "Record player", "tv": "TV", "wifi": "Wi-Fi", "optic": "Optical" },

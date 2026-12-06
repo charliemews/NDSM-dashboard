@@ -292,39 +292,74 @@
   // ------------------------------------------------------------ music (HomePods, KEF via Home Assistant)
   let dragging = false;
   let musicData = [];
+  // Speakers are shown in config order (main speaker first). Speakers playing the same track
+  // (e.g. KEF + Bathroom over AirPlay) merge into one card: one set of controls, one volume
+  // slider per speaker. "secondary" speakers (the Siri HomePod) stay a slim row unless playing.
+  const srcLabel = (src) => {
+    const map = cfg.sourceLabels || {};
+    const k = Object.keys(map).find((x) => x.toLowerCase() === String(src).toLowerCase());
+    return k ? map[k] : String(src).replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
+  };
+  const STATUS = { playing: 'Playing', paused: 'Paused', idle: 'Idle', off: 'Off', standby: 'Standby', unavailable: 'Unavailable', on: 'On' };
+  const isActive = (p) => (p.state === 'playing' || p.state === 'paused') && p.title;
+  const onInput = (p) => p.source && !/^(wifi|wi-fi|airplay|spotify|network)$/i.test(p.source) && !isActive(p) && !['off', 'standby', 'unavailable'].includes(p.state);
+
+  function volRow(p, labelled) {
+    const vol = Math.round((p.volume ?? 0) * 100);
+    return `<div class="vol">${labelled ? `<span class="vname">${esc(p.name)}</span>` : ''}<button data-ma="mute" data-e="${esc(p.entity)}">${p.muted ? '🔇' : '🔈'}</button>
+      <input type="range" min="0" max="100" value="${vol}" data-e="${esc(p.entity)}" ${p.state === 'unavailable' || p.state === 'off' ? 'disabled' : ''}></div>`;
+  }
+  function srcRow(p) {
+    if (!p.sources || p.sources.length < 2) return '';
+    return `<div class="sources">${p.sources.map((src) => `<button data-ma="source" data-src="${esc(src)}" data-e="${esc(p.entity)}" class="${src === p.source ? 'active' : ''}">${esc(srcLabel(src))}</button>`).join('')}</div>`;
+  }
+  function nowPlayingCard(members) {
+    const p = members[0]; // commands go to the first (main) speaker of the group
+    const names = members.map((m) => m.name).join(' + ');
+    const art = p.art ? `<img class="art" src="${esc(p.art)}" alt="" onerror="this.outerHTML='<div class=art>🎵</div>'">` : '<div class="art">🎵</div>';
+    return `<div class="player${p.state === 'playing' ? ' playing' : ''}">
+      <div class="p-head"><b>${p.icon || ''} ${esc(names)}</b><span>${esc(STATUS[p.state] || p.state)}${p.app ? ' · ' + esc(p.app) : ''}</span></div>
+      <div class="np">${art}<div><div class="title">${esc(p.title)}</div><div class="artist">${esc(p.artist || '')}</div></div></div>
+      <div class="controls">
+        <button data-ma="previous" data-e="${esc(p.entity)}">⏮</button>
+        <button class="main" data-ma="play_pause" data-e="${esc(p.entity)}">${p.state === 'playing' ? '⏸' : '▶'}</button>
+        <button data-ma="next" data-e="${esc(p.entity)}">⏭</button>
+      </div>
+      ${members.map((m) => volRow(m, members.length > 1)).join('')}
+      ${members.map(srcRow).join('')}</div>`;
+  }
+  function idleCard(p) {
+    return `<div class="player compact${onInput(p) ? ' on-input' : ''}"><div class="p-head"><b>${p.icon || ''} ${esc(p.name)}</b>
+      <span>${esc(onInput(p) ? srcLabel(p.source) : STATUS[p.state] || p.state)}</span></div>${volRow(p)}${srcRow(p)}</div>`;
+  }
+  function slimRow(p) {
+    return `<div class="player slim"><b>${p.icon || ''} ${esc(p.name)}</b><span class="muted">${esc(STATUS[p.state] || p.state)}</span>${volRow(p)}</div>`;
+  }
+
   function renderMusic(players) {
     musicData = players;
     if (dragging) return; // don't yank the slider out from under a finger
     if (!players.length) { $('music').innerHTML = '<div class="empty">Add speakers under "music" in config.json.</div>'; return; }
-    const label = (src) => {
-      const map = cfg.sourceLabels || {};
-      const k = Object.keys(map).find((x) => x.toLowerCase() === String(src).toLowerCase());
-      return k ? map[k] : String(src).replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
-    };
-    $('music').innerHTML = players.map((p) => {
-      const active = (p.state === 'playing' || p.state === 'paused') && p.title;
-      const srcRow = p.sources && p.sources.length > 1
-        ? `<div class="sources">${p.sources.map((src) => `<button data-ma="source" data-src="${esc(src)}" data-e="${esc(p.entity)}" class="${src === p.source ? 'active' : ''}">${esc(label(src))}</button>`).join('')}</div>`
-        : '';
-      // on a physical input (TV, record player…) there's no track info: show the input instead
-      const onInput = p.source && !/^(wifi|wi-fi|airplay|spotify|network)$/i.test(p.source) && !active && !['off', 'standby', 'unavailable'].includes(p.state);
-      const vol = Math.round((p.volume ?? 0) * 100);
-      const volRow = `<div class="vol"><button data-ma="mute" data-e="${esc(p.entity)}">${p.muted ? '🔇' : '🔈'}</button>
-        <input type="range" min="0" max="100" value="${vol}" data-e="${esc(p.entity)}" ${p.state === 'unavailable' || p.state === 'off' ? 'disabled' : ''}></div>`;
-      const status = { playing: 'Playing', paused: 'Paused', idle: 'Idle', off: 'Off', standby: 'Standby', unavailable: 'Unavailable', on: 'On' }[p.state] || p.state;
-      if (!active) {
-        return `<div class="player compact${onInput ? ' on-input' : ''}"><div class="p-head"><b>${p.icon || ''} ${esc(p.name)}</b><span>${esc(onInput ? label(p.source) : status)}</span></div>${volRow}${srcRow}</div>`;
+    const groups = new Map(); // same track -> one card
+    for (const p of players.filter(isActive)) {
+      const k = `${p.title}|${p.artist || ''}`;
+      if (!groups.has(k)) groups.set(k, []);
+      groups.get(k).push(p);
+    }
+    const done = new Set();
+    const cards = [];
+    for (const p of players) {
+      if (done.has(p.entity)) continue;
+      if (isActive(p)) {
+        const members = groups.get(`${p.title}|${p.artist || ''}`);
+        members.forEach((m) => done.add(m.entity));
+        cards.push(nowPlayingCard(members));
+      } else {
+        done.add(p.entity);
+        cards.push(p.secondary ? slimRow(p) : idleCard(p));
       }
-      const art = p.art ? `<img class="art" src="${esc(p.art)}" alt="" onerror="this.outerHTML='<div class=art>🎵</div>'">` : '<div class="art">🎵</div>';
-      return `<div class="player${p.state === 'playing' ? ' playing' : ''}">
-        <div class="p-head"><b>${p.icon || ''} ${esc(p.name)}</b><span>${esc(status)}${p.app ? ' · ' + esc(p.app) : ''}</span></div>
-        <div class="np">${art}<div><div class="title">${esc(p.title)}</div><div class="artist">${esc(p.artist || '')}</div></div></div>
-        <div class="controls">
-          <button data-ma="previous" data-e="${esc(p.entity)}">⏮</button>
-          <button class="main" data-ma="play_pause" data-e="${esc(p.entity)}">${p.state === 'playing' ? '⏸' : '▶'}</button>
-          <button data-ma="next" data-e="${esc(p.entity)}">⏭</button>
-        </div>${volRow}${srcRow}</div>`;
-    }).join('');
+    }
+    $('music').innerHTML = cards.join('');
   }
   $('music').addEventListener('click', (e) => {
     const b = e.target.closest('[data-ma]');

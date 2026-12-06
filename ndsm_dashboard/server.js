@@ -229,10 +229,11 @@ const allowed = new Set([...tiles.filter((t) => t.kind !== 'appliance').map((t) 
 const readable = new Set([...tiles.flatMap((t) => [t.entity, t.remainingEntity].filter(Boolean)), ...music.map((m) => m.entity)]);
 const demoStart = Date.now();
 const demoState = Object.fromEntries(tiles.map((t) => [t.entity, demoInitial(t)]));
+// demo: the first two speakers play the same song together (like KEF + Bathroom over AirPlay)
 music.forEach((m, i) => {
-  demoState[m.entity] = i === 0
-    ? { state: 'playing', attributes: { media_title: 'Holocene', media_artist: 'Bon Iver', media_album_name: 'Bon Iver, Bon Iver', volume_level: 0.35, is_volume_muted: false } }
-    : { state: i === 1 ? 'paused' : 'idle', attributes: { volume_level: 0.2 + i * 0.1, is_volume_muted: false } };
+  demoState[m.entity] = i < 2
+    ? { state: 'playing', attributes: { media_title: 'Holocene', media_artist: 'Bon Iver', media_album_name: 'Bon Iver, Bon Iver', volume_level: i === 0 ? 0.35 : 0.25, is_volume_muted: false } }
+    : { state: 'idle', attributes: { volume_level: 0.3, is_volume_muted: false } };
   if (/kef/i.test(m.entity)) Object.assign(demoState[m.entity].attributes, { source: 'wifi', source_list: ['wifi', 'bluetooth', 'tv', 'optic', 'coaxial', 'analog'] });
 });
 const artPaths = new Map(); // entity -> HA artwork path, for /api/art

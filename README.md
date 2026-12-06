@@ -66,7 +66,8 @@ Tile behaviour by domain: `light`/`switch`/`fan`/`input_boolean` toggle; `scene`
 
 - **HomePods**: Settings → Devices & services → Add integration → **Apple TV**. It also finds HomePods; enter the PIN it asks for. Each HomePod becomes a `media_player.…` entity.
 - **KEF LS50 Wireless II** (also LSX II, LS60): install [HACS](https://hacs.xyz), then the **KEF Connector** integration ([N0ciple/hass-kef-connector](https://github.com/N0ciple/hass-kef-connector)). Add it with the speakers' IP address (find it in the KEF Connect app; give it a fixed IP in your router). HA's built-in KEF integration only supports the first-generation LS50 Wireless and LSX.
-- Put the entity IDs under `music` in `config.json`.
+- Put the entity IDs under `music` in `config.json`, **main speaker first** (the KEF). Mark a speaker `"secondary": true` to keep it as a slim volume row unless it's playing (the living room HomePod, used mostly for Siri).
+- Speakers playing the same song (e.g. KEF + Bathroom over AirPlay) merge into one card: one set of controls, sent to the first speaker in the group, plus a volume slider per speaker.
 
 **KEF inputs**: the KEF card shows a button for each input the speakers report. Rename them under `sourceLabels` in `config.json`. The example already shows the analog/aux input as "Record player". I haven't seen the exact input names KEF Connector reports, so check them in Developer tools → States (attribute `source_list`) and adjust the labels if needed.
 
