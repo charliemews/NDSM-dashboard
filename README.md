@@ -2,16 +2,16 @@
 
 ![Dashboard on an iPad](docs/screenshot-ipad.png)
 
-| Music tab | Guest QR codes | Night screensaver |
-|---|---|---|
-| ![Music](docs/screenshot-music.png) | ![QR codes](docs/screenshot-share.png) | ![Night](docs/screenshot-night.png) |
+| Wi-Fi QR code | Night screensaver |
+|---|---|
+| ![Wi-Fi QR](docs/screenshot-share.png) | ![Night](docs/screenshot-night.png) |
 
-A full-screen iPad web app with:
+A full-screen iPad web app in three columns: weather and ferries on the left, music in the middle, home controls on the right.
 - **Ferries from NDSM**: live GVB departures (F7 to Centraal, F4 to Pontsteiger) from OVapi, with delays and a "leave in N min" hint based on your walk to the pier.
 - **Weather**: current conditions and the next 12 hours (Open-Meteo), plus **rain for the next 2 hours** in 5-minute steps (Buienradar radar nowcast; Open-Meteo is the fallback).
 - **Ferry disruptions**: GVB service messages for the NDSM stop, plus cancellations and delays of 5+ min, shown in the ferry panel and as a banner.
-- **Music**: a Music tab with now playing, play/pause/skip and volume for the HomePods and KEF speakers, plus an input picker for the KEFs (Wi-Fi, TV, record player…).
-- **Guest QR codes**: a button that shows big QR codes for joining the Wi-Fi and for any link you choose (a shared playlist, for example).
+- **Music**: now playing, play/pause/skip and volume for the HomePods and KEF speakers, plus an input picker for the KEFs (Wi-Fi, TV, record player…).
+- **Wi-Fi QR code**: a button that shows a big QR code guests can scan to join the Wi-Fi.
 - **Screensaver**: a calm clock with weather and the next boats after a few idle minutes. It goes dimmer at night, and the 🌙 button dims it straight away for movies. Tap to wake.
 - **Smart home**: tiles for Home Assistant lights, switches, scenes, thermostat, blinds, locks and sensors. It runs in demo mode until you add a token.
 
@@ -73,15 +73,13 @@ Tile behaviour by domain: `light`/`switch`/`fan`/`input_boolean` toggle; `scene`
 What works: now playing (title, artist, artwork), play/pause, next/previous, volume and mute.
 Limitation: Home Assistant can't browse Apple Music or start a playlist, so you start music from your phone or with Siri, and control it on the iPad. When music is AirPlayed from an iPhone, a HomePod sometimes reports less track info.
 
-## Guest QR codes (Wi-Fi, links)
+## Wi-Fi QR code
 
-The QR button in the top right shows full-screen QR codes; tap anywhere to close (it also closes by itself after 3 minutes). Set them under `share` in `config.json`:
-- `{ "type": "wifi", "ssid": "…", "password": "…", "showPassword": true }`: guests point the iPhone or Android camera at it to join. If you have a guest network, use that one.
-- `{ "type": "link", "title": "…", "url": "…" }`: any link, for example an Apple Music collaborative playlist invite (Playlist → ⋯ → Collaborate). Collaborators need Apple Music themselves.
+The QR button in the top right shows a full-screen QR code that guests scan with the iPhone or Android camera to join the Wi-Fi. The network name and password are shown as text too, for laptops. Tap anywhere to close; it also closes by itself after 3 minutes. Set it under `share` in `config.json`: `{ "type": "wifi", "ssid": "…", "password": "…", "showPassword": true }`. If you have a guest network, use that one.
+
+The password is stored in `config.json` on the Pi and is visible to anyone who opens the dashboard on your network.
 
 **SharePlay**: a fixed SharePlay QR isn't possible, because the iPhone creates a new code for each listening session and you approve each guest. Start SharePlay from your phone (Now Playing → SharePlay icon) and let guests scan it there.
-
-The Wi-Fi password is stored in `config.json` on the Pi and is visible to anyone who opens the dashboard on your network.
 
 ## Screensaver and movie mode
 

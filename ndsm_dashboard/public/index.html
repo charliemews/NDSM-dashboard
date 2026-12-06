@@ -30,38 +30,36 @@
   </header>
 
   <main>
-    <section class="panel" id="weather-panel">
-      <h2>Weather <span class="muted small" id="loc"></span></h2>
-      <div class="now">
-        <div id="w-icon" class="w-icon">·</div>
-        <div>
-          <div id="w-temp" class="w-temp">--°</div>
-          <div id="w-desc" class="muted"></div>
+    <div class="info-col">
+      <section class="panel compact" id="weather-panel">
+        <div class="now">
+          <div id="w-icon" class="w-icon">·</div>
+          <div class="now-text">
+            <div><span id="w-temp" class="w-temp">--°</span> <span id="w-desc" class="muted"></span></div>
+            <div id="w-details" class="details"></div>
+          </div>
         </div>
-      </div>
-      <div id="w-details" class="details"></div>
+        <div id="rain-summary" class="rain-summary"></div>
+        <svg id="rain-chart" class="rain-chart" viewBox="0 0 300 60" preserveAspectRatio="none"></svg>
+        <div id="rain-axis" class="rain-axis muted small"></div>
+        <div id="hourly" class="hourly"></div>
+      </section>
 
-      <h3>Rain, next 2 hours</h3>
-      <div id="rain-summary" class="rain-summary"></div>
-      <svg id="rain-chart" class="rain-chart" viewBox="0 0 300 90" preserveAspectRatio="none"></svg>
-      <div id="rain-axis" class="rain-axis muted small"></div>
+      <section class="panel compact" id="ferry-panel">
+        <h2>Ferries <span class="muted small" id="ferry-updated"></span></h2>
+        <div id="ferry-alerts"></div>
+        <div id="ferries"></div>
+      </section>
+    </div>
 
-      <h3>Next hours</h3>
-      <div id="hourly" class="hourly"></div>
-    </section>
-
-    <section class="panel" id="ferry-panel">
-      <h2>Ferries from NDSM <span class="muted small" id="ferry-updated"></span></h2>
-      <div id="ferry-alerts"></div>
-      <div id="ferries"></div>
+    <section class="panel" id="music-panel">
+      <h2>Music</h2>
+      <div id="music" class="music"></div>
     </section>
 
     <section class="panel" id="home-panel">
-      <h2>Home <span class="badge" id="home-mode"></span>
-        <span class="tabs"><button data-tab="rooms" class="active">Rooms</button><button data-tab="music">Music</button></span>
-      </h2>
+      <h2>Home <span class="badge" id="home-mode"></span></h2>
       <div id="tiles" class="tiles"></div>
-      <div id="music" class="music" hidden></div>
     </section>
   </main>
 

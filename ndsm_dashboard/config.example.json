@@ -26,8 +26,7 @@
   "sourceLabels": { "analog": "Record player", "aux": "Record player", "tv": "TV", "wifi": "Wi-Fi", "optic": "Optical" },
 
   "share": [
-    { "type": "wifi", "title": "Wi-Fi", "subtitle": "Point your camera here to join", "ssid": "YOUR_WIFI_NAME", "password": "YOUR_WIFI_PASSWORD", "showPassword": true },
-    { "type": "link", "title": "Add a song", "subtitle": "Our shared playlist on Apple Music", "url": "https://music.apple.com/" }
+    { "type": "wifi", "title": "Wi-Fi", "subtitle": "Point your camera here to join", "ssid": "YOUR_WIFI_NAME", "password": "YOUR_WIFI_PASSWORD", "showPassword": true }
   ],
 
   "homeAssistant": {

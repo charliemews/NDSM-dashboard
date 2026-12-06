@@ -52,17 +52,13 @@
       const now = wmo(c.weather_code, c.is_day);
       $('w-icon').textContent = now.icon;
       $('w-temp').textContent = Math.round(c.temperature_2m) + '°';
-      $('w-desc').textContent = `${now.text} · feels ${Math.round(c.apparent_temperature)}°`;
-      $('w-details').innerHTML = `
-        <div>Wind <b>${compass(c.wind_direction_10m)} ${beaufort(c.wind_speed_10m)} Bft</b></div>
-        <div>Gusts <b>${Math.round(c.wind_gusts_10m)} km/h</b></div>
-        <div>Today <b>${Math.round(w.today.min)}° / ${Math.round(w.today.max)}°</b></div>
-        <div>Humidity <b>${c.relative_humidity_2m}%</b></div>
-        <div>Sunrise <b>${fmtTime(w.today.sunrise)}</b></div>
-        <div>Sunset <b>${fmtTime(w.today.sunset)}</b></div>`;
+      $('w-desc').textContent = `${now.text}, feels ${Math.round(c.apparent_temperature)}°`;
+      $('w-details').innerHTML =
+        `Wind <b>${compass(c.wind_direction_10m)} ${beaufort(c.wind_speed_10m)}</b> · gusts <b>${Math.round(c.wind_gusts_10m)}</b> km/h · <b>${Math.round(w.today.min)}°/${Math.round(w.today.max)}°</b><br>` +
+        `Sun <b>${fmtTime(w.today.sunrise)}–${fmtTime(w.today.sunset)}</b>`;
       weatherData = w;
       renderRain(w.rain);
-      $('hourly').innerHTML = w.hourly.slice(1, 13).map((h) => {
+      $('hourly').innerHTML = w.hourly.slice(1, 7).map((h) => {
         const x = wmo(h.code, h.isDay);
         return `<div class="hour"><div class="muted">${fmtTime(h.time).slice(0, 2)}h</div><div class="ic">${x.icon}</div>
           <div class="t">${Math.round(h.temp)}°</div><div class="p">${h.pop >= 20 ? h.pop + '%' : ''}</div></div>`;
@@ -148,19 +144,16 @@
       let leave = '';
       if (walk && catchable[0]) {
         const slack = m - walk;
-        leave = slack <= 1 ? `<div class="leave">Leave now</div>` : `<div class="leave ok">Leave in ${slack} min</div>`;
+        leave = slack <= 1 ? `<span class="leave">Leave now</span>` : `<span class="leave ok">Leave in ${slack} min</span>`;
       }
-      const later = list.filter((d) => d !== next && new Date(d.expected) > new Date(next.expected)).slice(0, 4)
+      const later = list.filter((d) => d !== next && new Date(d.expected) > new Date(next.expected)).slice(0, 3)
         .map((d) => `<span class="${d.cancelled ? 'cancel' : ''}">${fmtTime(d.expected)}${lateTag(d)}</span>`).join('');
       const missed = list.filter((d) => d !== next && new Date(d.expected) < new Date(next.expected) && !d.cancelled).slice(-1)
         .map((d) => `<span class="missed">${fmtTime(d.expected)}</span>`).join('');
       return `<div class="line-card">
-        <div class="line-head"><span class="line-badge ${esc(next.line)}">${esc(next.line)}</span><span class="dest">→ ${esc(next.destination)}</span></div>
-        <div class="next">
-          <div class="mins">${m <= 0 ? 'now' : m}${m > 0 ? '<small>min</small>' : ''}</div>
-          <div class="clock-t">${fmtTime(next.expected)}${lateTag(next)}${next.realtime ? '<span class="live-dot" title="live"></span>' : ''}</div>
-        </div>
-        ${leave}
+        <div class="lc-top"><span class="line-badge ${esc(next.line)}">${esc(next.line)}</span><span class="dest">${esc(next.destination)}</span>
+          <span class="mins">${m <= 0 ? 'now' : m}${m > 0 ? '<small>min</small>' : ''}</span></div>
+        <div class="lc-sub"><span>${fmtTime(next.expected)}${lateTag(next)}${next.realtime ? '<span class="live-dot" title="live"></span>' : ''}</span>${leave}</div>
         <div class="later">${missed}${later}</div>
       </div>`;
     }).join('');
@@ -295,17 +288,6 @@
     return out.join('');
   }
   function renderAlerts() { $('alerts').innerHTML = alertsHTML(); renderSaver(); }
-
-  // ------------------------------------------------------------ tabs
-  let tab = localStorage.getItem('tab') || 'rooms';
-  function showTab(t) {
-    tab = t; localStorage.setItem('tab', t);
-    document.querySelectorAll('.tabs button').forEach((b) => b.classList.toggle('active', b.dataset.tab === t));
-    $('tiles').hidden = t !== 'rooms';
-    $('music').hidden = t !== 'music';
-  }
-  document.querySelector('.tabs').addEventListener('click', (e) => { if (e.target.dataset.tab) showTab(e.target.dataset.tab); });
-  showTab(tab);
 
   // ------------------------------------------------------------ music (HomePods, KEF via Home Assistant)
   let dragging = false;
@@ -457,7 +439,6 @@
   function loadAll() { loadWeather(); loadFerries(); loadHome(); }
   (async () => {
     try { cfg = await api('/api/config'); } catch {}
-    if (cfg.location && cfg.location.name) $('loc').textContent = cfg.location.name;
     setupShare();
     tickClock(); loadAll();
     setInterval(tickClock, 1000);

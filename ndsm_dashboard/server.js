@@ -387,16 +387,13 @@ function mockWeather() {
 // ---------------------------------------------------------------- QR codes (Wi-Fi, links)
 const qrcode = require('./vendor/qrcode.js');
 qrcode.stringToBytes = qrcode.stringToBytesFuncs['UTF-8'];
-const share = config.share || [];
+const share = (config.share || []).filter((it) => it.type === 'wifi');
 
 // Wi-Fi QR format understood by the iPhone/Android camera. \ ; , : " must be escaped.
-function shareText(item) {
-  if (item.type === 'wifi') {
-    const e = (v) => String(v ?? '').replace(/([\\;,:"])/g, '\\$1');
-    const sec = item.password ? (item.security || 'WPA') : 'nopass';
-    return `WIFI:T:${sec};S:${e(item.ssid)};${item.password ? `P:${e(item.password)};` : ''}${item.hidden ? 'H:true;' : ''};`;
-  }
-  return String(item.url || item.text || '');
+function wifiText(item) {
+  const e = (v) => String(v ?? '').replace(/([\\;,:"])/g, '\\$1');
+  const sec = item.password ? (item.security || 'WPA') : 'nopass';
+  return `WIFI:T:${sec};S:${e(item.ssid)};${item.password ? `P:${e(item.password)};` : ''}${item.hidden ? 'H:true;' : ''};`;
 }
 function qrSvg(text) {
   const qr = qrcode(0, 'M');
@@ -432,7 +429,7 @@ const server = http.createServer(async (req, res) => {
       const item = share[Number(url.searchParams.get('i'))];
       if (!item) return send(res, 404, { error: 'no such QR code' });
       res.writeHead(200, { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'no-store' });
-      return res.end(qrSvg(shareText(item)));
+      return res.end(qrSvg(wifiText(item)));
     }
     if (url.pathname === '/api/ferries') return send(res, 200, await ferries());
     if (url.pathname === '/api/weather') return send(res, 200, await weather());
