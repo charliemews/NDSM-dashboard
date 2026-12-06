@@ -70,7 +70,7 @@ function amsterdamToISO(local) {
 }
 
 // ---------------------------------------------------------------- ferries (OVapi, GVB realtime)
-const OV = 'https://v0.ovapi.nl';
+const OV = 'http://v0.ovapi.nl'; // OVapi's HTTPS certificate doesn't match its hostname
 
 // Finds the timing point codes of the ferry stop by walking GVB's boat lines,
 // unless config.ferry.timingPointCodes pins them. Cached for a day.
