@@ -5,6 +5,9 @@
 A full-screen iPad web app with:
 - **Ferries from NDSM**: live GVB departures (F7 to Centraal, F4 to Pontsteiger) from OVapi, with delays and a "leave in N min" hint based on your walk to the pier.
 - **Weather**: current conditions and the next 12 hours (Open-Meteo), plus **rain for the next 2 hours** in 5-minute steps (Buienradar radar nowcast; Open-Meteo is the fallback).
+- **Ferry disruptions**: GVB service messages for the NDSM stop, plus cancellations and delays of 5+ min, shown in the ferry panel and as a banner.
+- **Music**: a Music tab with now playing, play/pause/skip and volume for the HomePods and KEF speakers.
+- **Screensaver**: a calm clock with weather and the next boats after a few idle minutes. It goes dimmer at night, and the 🌙 button dims it straight away for movies. Tap to wake.
 - **Smart home**: tiles for Home Assistant lights, switches, scenes, thermostat, blinds, locks and sensors. It runs in demo mode until you add a token.
 
 No API keys are needed for ferries or weather. Nothing to install apart from Node 18 or newer.
@@ -53,6 +56,28 @@ Tile behaviour by domain: `light`/`switch`/`fan`/`input_boolean` toggle; `scene`
 2. Open the washer device and note the entity IDs of its **current status** and **remaining time** sensors. Put them in the `appliance` tile in `config.json`.
 3. Check which status value means finished (watch the status sensor's history after a wash) and set `doneStates` to it. The default is `end`.
 4. When the washer finishes, the iPad shows a green banner and the tile turns green. Tap the tile to clear it.
+
+## Music (HomePods, KEF)
+
+- **HomePods**: Settings → Devices & services → Add integration → **Apple TV**. It also finds HomePods; enter the PIN it asks for. Each HomePod becomes a `media_player.…` entity.
+- **KEF**: depends on the model. Older LS50 Wireless / LSX work with HA's built-in **KEF** integration. The newer LS50 Wireless II, LSX II and LS60 need a community integration via HACS. If your KEFs are on AirPlay 2 only, HA can't control them.
+- Put the entity IDs under `music` in `config.json`.
+
+What works: now playing (title, artist, artwork), play/pause, next/previous, volume and mute.
+Limitation: Home Assistant can't browse Apple Music or start a playlist, so you start music from your phone or with Siri, and control it on the iPad. When music is AirPlayed from an iPhone, a HomePod sometimes reports less track info.
+
+## Screensaver and movie mode
+
+Set it in `config.json` → `screensaver`:
+- `idleMinutes` (default 10): daytime screensaver after this many minutes without touch. Use `0` to turn it off.
+- `nightStart` / `nightEnd` / `nightIdleMinutes`: at night it comes on after 1 minute and is much dimmer.
+- The 🌙 button in the top right dims straight to movie mode (just a faint clock and the next boats). Tap anywhere to wake.
+
+A web page can't change the iPad's backlight, so the screensaver dims by going nearly black. On an LCD iPad a little glow remains. For a truly dark screen at night, add two personal automations in the iPad's **Shortcuts** app: at 23:00 *Set Brightness* to 5%, and at 07:00 back to 60%, each with "Run Immediately".
+
+## iPad battery (Hue plug)
+
+An iPad that's charging all the time wears out its battery. `home-assistant/ipad-charging.yaml` switches the Hue plug on the charger so the battery stays between 25% and 80%. It needs the Home Assistant app on the iPad for the battery level; the steps are in the file. If the iPad stops reporting for 30 minutes, the plug turns on, so the iPad never runs flat.
 
 ## Apple Home / HomeKit
 

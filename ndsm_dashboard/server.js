@@ -101,7 +101,14 @@ async function ferries() {
     const now = Date.now();
     const deps = [];
     const seen = new Set();
+    const messages = new Map();
     for (const tp of Object.values(data)) {
+      // GVB service messages (diversions, cancellations, storms) for this stop
+      for (const m of Object.values(tp.GeneralMessages || {})) {
+        const text = (m.MessageContent || m.Message || '').trim();
+        const ends = m.MessageEndTime ? Date.parse(amsterdamToISO(String(m.MessageEndTime).slice(0, 19))) : null;
+        if (text && (!ends || ends > now)) messages.set(text, { text, level: 'warn', source: 'GVB' });
+      }
       for (const p of Object.values(tp.Passes || {})) {
         if (p.TransportType && p.TransportType !== 'BOAT') continue;
         if (p.JourneyStopType === 'LAST') continue; // arriving here, not departing
@@ -122,9 +129,27 @@ async function ferries() {
       }
     }
     deps.sort((a, b) => a.expected.localeCompare(b.expected));
-    return { updated: new Date().toISOString(), departures: deps.slice(0, 30) };
+    return { updated: new Date().toISOString(), departures: deps.slice(0, 30), alerts: [...messages.values(), ...derivedAlerts(deps)] };
   });
 }
+
+// Alerts we can work out from the departures: cancellations and big delays in the next hour.
+function derivedAlerts(deps) {
+  const soon = deps.filter((d) => new Date(d.expected) - Date.now() < 60 * 60e3);
+  const out = [];
+  const cancelled = soon.filter((d) => d.cancelled);
+  if (cancelled.length) {
+    out.push({ level: 'warn', text: `${cancelled.length === 1 ? 'Cancelled' : cancelled.length + ' cancelled'}: ` +
+      cancelled.slice(0, 3).map((d) => `${d.line} ${fmtLocal(d.planned)}`).join(', ') });
+  }
+  const late = soon.filter((d) => !d.cancelled && (new Date(d.expected) - new Date(d.planned)) >= 5 * 60e3);
+  if (late.length) {
+    const worst = Math.max(...late.map((d) => Math.round((new Date(d.expected) - new Date(d.planned)) / 60e3)));
+    out.push({ level: 'info', text: `${[...new Set(late.map((d) => d.line))].join(' & ')} running late, up to ${worst} min` });
+  }
+  return out;
+}
+const fmtLocal = (iso) => new Date(iso).toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit', timeZone: TZ });
 
 // ---------------------------------------------------------------- weather (Open-Meteo + Buienradar)
 async function weather() {
@@ -198,11 +223,18 @@ const hasOwnToken = ha.token && !String(ha.token).startsWith('PASTE');
 if (IN_ADDON && !hasOwnToken) { ha.url = 'http://supervisor/core'; ha.token = process.env.SUPERVISOR_TOKEN; }
 const HA_LIVE = Boolean(ha.url && ha.token && !String(ha.token).startsWith('PASTE'));
 const tiles = config.tiles || [];
-const allowed = new Set(tiles.filter((t) => t.kind !== 'appliance').map((t) => t.entity));
+const music = config.music || [];
+const allowed = new Set([...tiles.filter((t) => t.kind !== 'appliance').map((t) => t.entity), ...music.map((m) => m.entity)]);
 // entities the dashboard may read (appliance tiles also read a remaining-time sensor)
-const readable = new Set(tiles.flatMap((t) => [t.entity, t.remainingEntity].filter(Boolean)));
+const readable = new Set([...tiles.flatMap((t) => [t.entity, t.remainingEntity].filter(Boolean)), ...music.map((m) => m.entity)]);
 const demoStart = Date.now();
 const demoState = Object.fromEntries(tiles.map((t) => [t.entity, demoInitial(t)]));
+music.forEach((m, i) => {
+  demoState[m.entity] = i === 0
+    ? { state: 'playing', attributes: { media_title: 'Holocene', media_artist: 'Bon Iver', media_album_name: 'Bon Iver, Bon Iver', volume_level: 0.35, is_volume_muted: false } }
+    : { state: i === 1 ? 'paused' : 'idle', attributes: { volume_level: 0.2 + i * 0.1, is_volume_muted: false } };
+});
+const artPaths = new Map(); // entity -> HA artwork path, for /api/art
 
 function demoInitial(t) {
   const d = t.entity.split('.')[0];
@@ -238,6 +270,17 @@ async function homeState() {
   }
   return {
     mode: HA_LIVE ? 'live' : 'demo',
+    music: music.map((m) => {
+      const a = states[m.entity]?.attributes || {};
+      if (a.entity_picture) artPaths.set(m.entity, a.entity_picture);
+      return {
+        ...m,
+        state: states[m.entity]?.state ?? 'unavailable',
+        title: a.media_title, artist: a.media_artist, album: a.media_album_name, app: a.app_name || a.source,
+        volume: a.volume_level, muted: a.is_volume_muted,
+        art: a.entity_picture ? `/api/art?entity=${encodeURIComponent(m.entity)}&v=${encodeURIComponent(a.media_title || '')}` : null,
+      };
+    }),
     tiles: tiles.map((t) => ({
       ...t,
       state: states[t.entity]?.state ?? 'unavailable',
@@ -259,10 +302,17 @@ async function homeAction(entity, action, value) {
     lock: ['lock', 'lock'],
     unlock: ['lock', 'unlock'],
     set_temperature: ['climate', 'set_temperature'],
+    play_pause: ['media_player', 'media_play_pause'],
+    next: ['media_player', 'media_next_track'],
+    previous: ['media_player', 'media_previous_track'],
+    volume: ['media_player', 'volume_set'],
+    mute: ['media_player', 'volume_mute'],
   }[action];
   if (!call) throw new Error('Unknown action ' + action);
   const body = { entity_id: entity };
   if (action === 'set_temperature') body.temperature = Number(value);
+  if (action === 'volume') body.volume_level = Math.min(1, Math.max(0, Number(value)));
+  if (action === 'mute') body.is_volume_muted = Boolean(value);
 
   if (HA_LIVE) {
     await haFetch(`/api/services/${call[0]}/${call[1]}`, { method: 'POST', body: JSON.stringify(body) });
@@ -275,6 +325,19 @@ async function homeAction(entity, action, value) {
   if (action === 'lock') s.state = 'locked';
   if (action === 'unlock') s.state = 'unlocked';
   if (action === 'set_temperature') s.attributes.temperature = Number(value);
+  if (action === 'play_pause') s.state = s.state === 'playing' ? 'paused' : 'playing';
+  if (action === 'volume') s.attributes.volume_level = body.volume_level;
+  if (action === 'mute') s.attributes.is_volume_muted = body.is_volume_muted;
+}
+
+// Album art comes from Home Assistant and needs our credentials, so we pass it through.
+async function albumArt(entity, res) {
+  const p = artPaths.get(entity);
+  if (!HA_LIVE || !p || !p.startsWith('/api/')) return send(res, 404, { error: 'no artwork' });
+  const r = await fetch(ha.url.replace(/\/$/, '') + p, { headers: { Authorization: `Bearer ${ha.token}` }, signal: AbortSignal.timeout(10000) });
+  if (!r.ok) return send(res, 404, { error: 'no artwork' });
+  res.writeHead(200, { 'Content-Type': r.headers.get('content-type') || 'image/jpeg', 'Cache-Control': 'max-age=3600' });
+  res.end(Buffer.from(await r.arrayBuffer()));
 }
 
 // ---------------------------------------------------------------- mock data (MOCK=1)
@@ -291,7 +354,8 @@ function mockFerries() {
   add('F7', 'Centraal Station', 4, 15);
   add('F4', 'Pontsteiger', 9, 15);
   deps.sort((a, b) => a.expected.localeCompare(b.expected));
-  return { updated: new Date().toISOString(), departures: deps, mock: true };
+  return { updated: new Date().toISOString(), departures: deps, mock: true,
+    alerts: process.env.MOCK_ALERT ? [{ level: 'warn', source: 'GVB', text: 'Due to strong winds F4 is not running. Take F7 to Centraal and bus 22.' }] : [] };
 }
 
 function mockWeather() {
@@ -332,9 +396,10 @@ async function readBody(req) {
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
   try {
-    if (url.pathname === '/api/config') return send(res, 200, { title: config.title, location: config.location, ferry: { lines: config.ferry?.lines || [], walkMinutes: config.ferry?.walkMinutes || 0 } });
+    if (url.pathname === '/api/config') return send(res, 200, { title: config.title, location: config.location, ferry: { lines: config.ferry?.lines || [], walkMinutes: config.ferry?.walkMinutes || 0 }, screensaver: config.screensaver || {} });
     if (url.pathname === '/api/ferries') return send(res, 200, await ferries());
     if (url.pathname === '/api/weather') return send(res, 200, await weather());
+    if (url.pathname === '/api/art') return albumArt(url.searchParams.get('entity'), res);
     if (url.pathname === '/api/home' && req.method === 'GET') return send(res, 200, await homeState());
     if (url.pathname === '/api/home/action' && req.method === 'POST') {
       const { entity, action, value } = await readBody(req);

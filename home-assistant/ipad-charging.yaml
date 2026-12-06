@@ -1,0 +1,55 @@
+# Home Assistant automation: keep the wall iPad's battery between about 25% and 80%,
+# using a Hue smart plug on its charger. An iPad that's always at 100% wears out its battery.
+#
+# Before pasting (Settings → Automations → Create → ⋮ → Edit in YAML):
+#  1. Install the Home Assistant app on the iPad and log in. It creates
+#     sensor.<ipad name>_battery_level. In iPad Settings → Home Assistant, allow
+#     Background App Refresh so the level keeps updating while the dashboard is open.
+#  2. Replace sensor.ipad_battery_level and light.ipad_charger below with your entity IDs.
+#     The Hue plug may appear as light.… or switch.…; homeassistant.turn_on/off works for both.
+alias: iPad charging (keep battery 25–80%)
+mode: queued
+triggers:
+  - trigger: numeric_state
+    entity_id: sensor.ipad_battery_level
+    below: 25
+    id: charge
+  - trigger: numeric_state
+    entity_id: sensor.ipad_battery_level
+    above: 80
+    id: stop
+  # safety net: if the iPad stops reporting for 30 minutes, charge it so it never dies
+  - trigger: state
+    entity_id: sensor.ipad_battery_level
+    to: unavailable
+    for: "00:30:00"
+    id: charge
+  # after a Home Assistant restart, check where the battery is
+  - trigger: homeassistant
+    event: start
+    id: check
+actions:
+  - choose:
+      - conditions:
+          - condition: or
+            conditions:
+              - condition: trigger
+                id: charge
+              - condition: and
+                conditions:
+                  - condition: trigger
+                    id: check
+                  - condition: numeric_state
+                    entity_id: sensor.ipad_battery_level
+                    below: 50
+        sequence:
+          - action: homeassistant.turn_on
+            target:
+              entity_id: light.ipad_charger
+      - conditions:
+          - condition: trigger
+            id: stop
+        sequence:
+          - action: homeassistant.turn_off
+            target:
+              entity_id: light.ipad_charger

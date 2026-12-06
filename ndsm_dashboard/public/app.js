@@ -5,6 +5,9 @@
   const fmtTime = (d) => new Date(d).toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit', timeZone: TZ });
   let cfg = { ferry: { lines: [], walkMinutes: 0 }, location: {} };
   let ferryData = null;
+  let weatherData = null;
+  let rainSummary = null;
+  let homeAlerts = [];
   const errors = {};
 
   // ------------------------------------------------------------ util
@@ -57,6 +60,7 @@
         <div>Humidity <b>${c.relative_humidity_2m}%</b></div>
         <div>Sunrise <b>${fmtTime(w.today.sunrise)}</b></div>
         <div>Sunset <b>${fmtTime(w.today.sunset)}</b></div>`;
+      weatherData = w;
       renderRain(w.rain);
       $('hourly').innerHTML = w.hourly.slice(1, 13).map((h) => {
         const x = wmo(h.code, h.isDay);
@@ -84,6 +88,7 @@
       const kind = peak < 1 ? 'Light rain' : peak < 4 ? 'Rain' : 'Heavy rain';
       text = `${kind} in ~${mins(firstWet)} min (${fmtTime(firstWet.time)})`;
     }
+    rainSummary = { text, wet: Boolean(firstWet) };
     $('rain-summary').textContent = text;
     $('rain-summary').className = 'rain-summary' + (firstWet ? ' wet' : '');
 
@@ -111,6 +116,9 @@
 
   function renderFerries() {
     if (!ferryData) return;
+    $('ferry-alerts').innerHTML = (ferryData.alerts || []).map((a) =>
+      `<div class="f-alert ${a.level}"><span>${a.level === 'warn' ? '⚠️' : 'ℹ️'}</span><span>${esc(a.text)}${a.source ? `<span class="src">${esc(a.source)} service message</span>` : ''}</span></div>`).join('');
+    renderAlerts();
     const now = Date.now();
     const walk = cfg.ferry.walkMinutes || 0;
     const deps = ferryData.departures.filter((d) => new Date(d.expected) > now - 30e3);
@@ -238,7 +246,9 @@
         <div class="ic">${t.icon || ''}</div><div><div class="nm">${esc(t.name)}</div><div class="st">${esc(label)}</div></div></button>`;
     }).join('');
     $('tiles').dataset.json = JSON.stringify(h.tiles);
-    $('alerts').innerHTML = alerts.map((n) => `<div class="alert">✅ ${esc(n)} is finished</div>`).join('');
+    homeAlerts = alerts;
+    renderAlerts();
+    renderMusic(h.music || []);
   }
 
   async function act(entity, action, value, el) {
@@ -278,6 +288,129 @@
     }
   });
 
+  // ------------------------------------------------------------ header alerts (washer, ferry disruption)
+  function alertsHTML() {
+    const out = homeAlerts.map((n) => `<div class="alert">✅ ${esc(n)} is finished</div>`);
+    if (ferryData && (ferryData.alerts || []).some((a) => a.level === 'warn')) out.push('<div class="alert warn">⚠️ Ferry disruption</div>');
+    return out.join('');
+  }
+  function renderAlerts() { $('alerts').innerHTML = alertsHTML(); renderSaver(); }
+
+  // ------------------------------------------------------------ tabs
+  let tab = localStorage.getItem('tab') || 'rooms';
+  function showTab(t) {
+    tab = t; localStorage.setItem('tab', t);
+    document.querySelectorAll('.tabs button').forEach((b) => b.classList.toggle('active', b.dataset.tab === t));
+    $('tiles').hidden = t !== 'rooms';
+    $('music').hidden = t !== 'music';
+  }
+  document.querySelector('.tabs').addEventListener('click', (e) => { if (e.target.dataset.tab) showTab(e.target.dataset.tab); });
+  showTab(tab);
+
+  // ------------------------------------------------------------ music (HomePods, KEF via Home Assistant)
+  let dragging = false;
+  let musicData = [];
+  function renderMusic(players) {
+    musicData = players;
+    if (dragging) return; // don't yank the slider out from under a finger
+    if (!players.length) { $('music').innerHTML = '<div class="empty">Add speakers under "music" in config.json.</div>'; return; }
+    $('music').innerHTML = players.map((p) => {
+      const active = (p.state === 'playing' || p.state === 'paused') && p.title;
+      const vol = Math.round((p.volume ?? 0) * 100);
+      const volRow = `<div class="vol"><button data-ma="mute" data-e="${esc(p.entity)}">${p.muted ? '🔇' : '🔈'}</button>
+        <input type="range" min="0" max="100" value="${vol}" data-e="${esc(p.entity)}" ${p.state === 'unavailable' || p.state === 'off' ? 'disabled' : ''}></div>`;
+      const status = { playing: 'Playing', paused: 'Paused', idle: 'Idle', off: 'Off', standby: 'Standby', unavailable: 'Unavailable', on: 'On' }[p.state] || p.state;
+      if (!active) {
+        return `<div class="player compact"><div class="p-head"><b>${p.icon || ''} ${esc(p.name)}</b><span>${esc(status)}</span></div>${volRow}</div>`;
+      }
+      const art = p.art ? `<img class="art" src="${esc(p.art)}" alt="" onerror="this.outerHTML='<div class=art>🎵</div>'">` : '<div class="art">🎵</div>';
+      return `<div class="player${p.state === 'playing' ? ' playing' : ''}">
+        <div class="p-head"><b>${p.icon || ''} ${esc(p.name)}</b><span>${esc(status)}${p.app ? ' · ' + esc(p.app) : ''}</span></div>
+        <div class="np">${art}<div><div class="title">${esc(p.title)}</div><div class="artist">${esc(p.artist || '')}</div></div></div>
+        <div class="controls">
+          <button data-ma="previous" data-e="${esc(p.entity)}">⏮</button>
+          <button class="main" data-ma="play_pause" data-e="${esc(p.entity)}">${p.state === 'playing' ? '⏸' : '▶'}</button>
+          <button data-ma="next" data-e="${esc(p.entity)}">⏭</button>
+        </div>${volRow}</div>`;
+    }).join('');
+  }
+  $('music').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-ma]');
+    if (!b) return;
+    const p = musicData.find((x) => x.entity === b.dataset.e);
+    act(b.dataset.e, b.dataset.ma, b.dataset.ma === 'mute' ? !(p && p.muted) : null, b);
+  });
+  $('music').addEventListener('input', (e) => { if (e.target.type === 'range') dragging = true; });
+  $('music').addEventListener('change', (e) => {
+    if (e.target.type !== 'range') return;
+    dragging = false;
+    act(e.target.dataset.e, 'volume', Number(e.target.value) / 100);
+  });
+
+  // ------------------------------------------------------------ screensaver: idle, night and movie mode
+  // iPadOS doesn't let a web page change the backlight, so the screensaver dims by going
+  // near-black. For a truly dark screen at night, see the Shortcuts tip in the README.
+  let lastTouch = Date.now();
+  let saverMode = null; // null | 'ambient' | 'night' | 'movie'
+  const minutesOf = (hhmm) => { const [h, m] = String(hhmm).split(':').map(Number); return h * 60 + (m || 0); };
+  function isNight() {
+    const sc = cfg.screensaver || {};
+    const start = minutesOf(sc.nightStart || '23:00'), end = minutesOf(sc.nightEnd || '07:00');
+    const p = new Intl.DateTimeFormat('en-GB', { timeZone: TZ, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date()).split(':').map(Number);
+    const now = p[0] * 60 + p[1];
+    return start > end ? now >= start || now < end : now >= start && now < end;
+  }
+  function showSaver(mode) {
+    saverMode = mode;
+    $('saver').className = mode;
+    $('saver').hidden = false;
+    renderSaver();
+  }
+  function hideSaver() { saverMode = null; $('saver').hidden = true; lastTouch = Date.now(); }
+  function checkIdle() {
+    const sc = cfg.screensaver || {};
+    const night = isNight();
+    if (saverMode === 'ambient' || saverMode === 'night') {
+      const m = night ? 'night' : 'ambient';
+      if (m !== saverMode) showSaver(m);
+      return;
+    }
+    if (saverMode) return; // movie mode stays until tapped
+    const limit = night ? (sc.nightIdleMinutes ?? 1) : (sc.idleMinutes ?? 10);
+    if (limit > 0 && Date.now() - lastTouch >= limit * 60e3) showSaver(night ? 'night' : 'ambient');
+  }
+  function renderSaver() {
+    if (!saverMode) return;
+    const now = new Date();
+    $('s-clock').textContent = fmtTime(now);
+    $('s-date').textContent = now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: TZ });
+    if (weatherData) {
+      const c = weatherData.current, x = wmo(c.weather_code, c.is_day);
+      $('s-info').innerHTML = `${x.icon} ${Math.round(c.temperature_2m)}° · ` +
+        (rainSummary ? `<span class="${rainSummary.wet ? 'rain' : ''}">${esc(rainSummary.text)}</span>` : '');
+    }
+    if (ferryData) {
+      const nowMs = Date.now(), seen = new Set(), items = [];
+      for (const d of ferryData.departures) {
+        const mins = Math.round((new Date(d.expected) - nowMs) / 60e3);
+        if (d.cancelled || mins < 0 || seen.has(d.line)) continue;
+        seen.add(d.line);
+        items.push(`<span><span class="line-badge ${esc(d.line)}">${esc(d.line)}</span>${mins <= 0 ? 'now' : mins + ' min'}</span>`);
+      }
+      $('s-ferries').innerHTML = items.join('');
+    }
+    $('s-alerts').innerHTML = alertsHTML();
+  }
+  // nudge the content around a little every minute so nothing sits in one place all night
+  setInterval(() => {
+    if (!saverMode) return;
+    const dx = Math.round((Math.random() - 0.5) * 80), dy = Math.round((Math.random() - 0.5) * 60);
+    $('saver-inner').style.transform = `translate(${dx}px, ${dy}px)`;
+  }, 60e3);
+  ['pointerdown', 'touchstart', 'keydown'].forEach((ev) => document.addEventListener(ev, () => { if (!saverMode) lastTouch = Date.now(); }, { passive: true }));
+  $('saver').addEventListener('pointerup', (e) => { e.preventDefault(); e.stopPropagation(); setTimeout(hideSaver, 50); });
+  $('dim-btn').addEventListener('click', () => showSaver('movie'));
+
   // ------------------------------------------------------------ keep the screen awake (iPadOS 16.4+)
   let wakeLock = null;
   async function keepAwake() {
@@ -295,6 +428,7 @@
     if (cfg.location && cfg.location.name) $('loc').textContent = cfg.location.name;
     tickClock(); loadAll();
     setInterval(tickClock, 1000);
+    setInterval(() => { checkIdle(); renderSaver(); }, 15e3);
     setInterval(renderFerries, 15e3);   // countdowns
     setInterval(loadFerries, 30e3);
     setInterval(loadHome, 10e3);

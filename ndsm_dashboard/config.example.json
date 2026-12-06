@@ -10,6 +10,19 @@
     "walkMinutes": 6
   },
 
+  "screensaver": {
+    "idleMinutes": 10,
+    "nightStart": "23:00",
+    "nightEnd": "07:00",
+    "nightIdleMinutes": 1
+  },
+
+  "music": [
+    { "entity": "media_player.living_room_homepod", "name": "Living room", "icon": "🔊" },
+    { "entity": "media_player.bedroom_homepod", "name": "Bedroom", "icon": "🔊" },
+    { "entity": "media_player.kef", "name": "KEF", "icon": "🎛️" }
+  ],
+
   "homeAssistant": {
     "url": "http://homeassistant.local:8123",
     "token": "PASTE_A_LONG_LIVED_ACCESS_TOKEN_HERE"

@@ -20,7 +20,10 @@
       <div id="date" class="muted"></div>
     </div>
     <div id="alerts" class="alerts"></div>
-    <div id="status" class="status muted"></div>
+    <div class="head-right">
+      <div id="status" class="status muted"></div>
+      <button id="dim-btn" class="icon-btn" aria-label="Dim screen">🌙</button>
+    </div>
   </header>
 
   <main>
@@ -46,14 +49,29 @@
 
     <section class="panel" id="ferry-panel">
       <h2>Ferries from NDSM <span class="muted small" id="ferry-updated"></span></h2>
+      <div id="ferry-alerts"></div>
       <div id="ferries"></div>
     </section>
 
     <section class="panel" id="home-panel">
-      <h2>Home <span class="badge" id="home-mode"></span></h2>
+      <h2>Home <span class="badge" id="home-mode"></span>
+        <span class="tabs"><button data-tab="rooms" class="active">Rooms</button><button data-tab="music">Music</button></span>
+      </h2>
       <div id="tiles" class="tiles"></div>
+      <div id="music" class="music" hidden></div>
     </section>
   </main>
+
+  <!-- screensaver: idle, night and movie mode. Tap anywhere to wake. -->
+  <div id="saver" hidden>
+    <div class="saver-inner" id="saver-inner">
+      <div class="s-clock" id="s-clock"></div>
+      <div class="s-date" id="s-date"></div>
+      <div class="s-info" id="s-info"></div>
+      <div class="s-ferries" id="s-ferries"></div>
+      <div class="s-alerts" id="s-alerts"></div>
+    </div>
+  </div>
 
   <script src="/app.js"></script>
 </body>
