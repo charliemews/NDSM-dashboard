@@ -2,6 +2,10 @@
 
 ![Dashboard on an iPad](docs/screenshot-ipad.png)
 
+| Music tab | Night screensaver |
+|---|---|
+| ![Music](docs/screenshot-music.png) | ![Night](docs/screenshot-night.png) |
+
 A full-screen iPad web app with:
 - **Ferries from NDSM**: live GVB departures (F7 to Centraal, F4 to Pontsteiger) from OVapi, with delays and a "leave in N min" hint based on your walk to the pier.
 - **Weather**: current conditions and the next 12 hours (Open-Meteo), plus **rain for the next 2 hours** in 5-minute steps (Buienradar radar nowcast; Open-Meteo is the fallback).
