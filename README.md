@@ -64,7 +64,7 @@ Tile behaviour by domain: `light`/`switch`/`fan`/`input_boolean` toggle; `scene`
 ## Music (HomePods, KEF)
 
 - **HomePods**: Settings → Devices & services → Add integration → **Apple TV**. It also finds HomePods; enter the PIN it asks for. Each HomePod becomes a `media_player.…` entity.
-- **KEF**: depends on the model. Older LS50 Wireless / LSX work with HA's built-in **KEF** integration. The newer LS50 Wireless II, LSX II and LS60 need a community integration via HACS. If your KEFs are on AirPlay 2 only, HA can't control them.
+- **KEF LS50 Wireless II** (also LSX II, LS60): install [HACS](https://hacs.xyz), then the **KEF Connector** integration ([N0ciple/hass-kef-connector](https://github.com/N0ciple/hass-kef-connector)). Add it with the speakers' IP address (find it in the KEF Connect app; give it a fixed IP in your router). HA's built-in KEF integration only supports the first-generation LS50 Wireless and LSX.
 - Put the entity IDs under `music` in `config.json`.
 
 What works: now playing (title, artist, artwork), play/pause, next/previous, volume and mute.
