@@ -743,16 +743,27 @@ html.modal-open, html.modal-open body { position: fixed; inset: 0; width: 100%; 
 .s-clock { font-family: var(--serif); font-size: 220px; font-weight: 300; letter-spacing: -3px; line-height: .86; font-variant-numeric: tabular-nums; color: #9c9487; margin-left: -10px; }
 .s-date { font-size: 26px; color: #6b655c; margin-top: 22px; }
 
-.s-alerts { display: flex; flex-direction: column; align-items: flex-start; gap: 14px; margin-top: 34px; }
+/* top: the clock, and beside it any notifications. With none, the clock sits alone in the middle. */
+.s-top { display: flex; align-items: center; justify-content: center; gap: 56px; }
+.s-time { flex: none; }
+.s-alerts { display: flex; flex-direction: column; gap: 12px; width: 440px; text-align: left; }
 .s-alerts:empty { display: none; }
-.s-alerts .alert { display: flex; align-items: center; gap: 12px; background: none; border: 0; padding: 0; margin: 0; font-size: 23px; font-weight: 500; color: #8a8377; }
-.s-alerts .alert svg.i { width: 26px; height: 26px; flex: none; }
+.s-alerts .alert { display: flex; align-items: flex-start; gap: 14px; margin: 0; padding: 14px 18px; background: none;
+  border: 1px solid #2a2723; border-radius: 18px; color: #a59d90; }
+.s-alerts .alert svg.i { width: 26px; height: 26px; flex: none; margin-top: 1px; color: #8a8377; }
+.a-txt { min-width: 0; }
+.a-t { font-size: 21px; font-weight: 600; line-height: 1.25; }
+.a-s { font-size: 16px; color: #746e64; margin-top: 3px; line-height: 1.3; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.s-alerts .alert.rain { border-color: rgba(127, 159, 185, .35); }
+.s-alerts .alert.rain svg.i, .s-alerts .alert.rain .a-t { color: #86abc9; }
+.s-alerts .alert.warn { border-color: rgba(201, 160, 98, .35); }
+.s-alerts .alert.warn svg.i, .s-alerts .alert.warn .a-t { color: #c9a062; }
 .s-alerts .alert.running svg.i { color: #6fa88c; }
-.s-alerts .alert.rain { color: #86abc9; }
-.s-alerts .alert.warn { color: #c9a062; }
+.s-alerts .alert.offline svg.i, .s-alerts .alert.offline .a-t { color: #c98a7a; }
 /* finished: the one thing worth noticing from across the room */
-.s-alerts .alert.done { font-size: 30px; font-weight: 700; color: #93d2ae; padding: 12px 26px 12px 18px; border: 2px solid rgba(111, 168, 140, .6); border-radius: 999px; }
-.s-alerts .alert.done svg.i { width: 32px; height: 32px; stroke-width: 2.4; }
+.s-alerts .alert.done { border: 2px solid rgba(111, 168, 140, .65); }
+.s-alerts .alert.done .a-t { font-size: 24px; font-weight: 700; color: #93d2ae; }
+.s-alerts .alert.done svg.i { width: 30px; height: 30px; stroke-width: 2.4; color: #93d2ae; }
 
 .s-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 56px; margin-top: 44px; padding-top: 30px; border-top: 1px solid #22201c; }
 .s-col:empty { display: none; }
@@ -785,7 +796,6 @@ html.modal-open, html.modal-open body { position: fixed; inset: 0; width: 100%; 
 /* screensaver: everything centred */
 .saver-inner { text-align: center; }
 .s-clock { margin-left: 0; }
-.s-alerts { align-items: center; }
 /* as many columns as have something to say, so two columns still sit in the middle */
 .s-row { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
 .s-big, .s-sunset, .s-fl { justify-content: center; }

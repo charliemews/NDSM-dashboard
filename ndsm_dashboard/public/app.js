@@ -8,7 +8,8 @@
   let weatherData = null;
   let rainSummary = null;
   let homeAlerts = [];
-  let homeRunning = []; // appliances running right now, for the screensaver: { name, state, end }
+  let homeRunning = [];
+  const offlineSince = {}; // entity -> { at, name } while Home Assistant reports it unavailable // appliances running right now, for the screensaver: { name, state, end }
   const errors = {};
 
   // ------------------------------------------------------------ util
@@ -452,6 +453,13 @@
     }
     tickWash();
     homeAlerts = alerts; homeRunning = running;
+    const offNow = new Set();
+    for (const x of [...(h.tiles || []), ...(h.music || [])]) {
+      if (x.state !== 'unavailable') continue;
+      offNow.add(x.entity);
+      offlineSince[x.entity] = offlineSince[x.entity] || { at: Date.now(), name: x.name };
+    }
+    for (const id of Object.keys(offlineSince)) if (!offNow.has(id)) delete offlineSince[id];
     renderAlerts();
     renderMusic(h.music || []);
     if (h.musicError) setError('Music', h.musicError);
@@ -727,29 +735,38 @@
 
   // ------------------------------------------------------------ alerts (washer; ferry disruption on the screensaver only,
   // since on the dashboard the message already shows in the ferries tile)
-  function alertsHTML(withFerry) {
-    const out = homeAlerts.map((n) => `<div class="alert done">${icon('circle-check')} ${esc(n)} is finished</div>`);
-    // a running washer on the screensaver: "Washer · 42 min left · ready 18:20" (whole minutes: it redraws every 15 s)
-    if (withFerry) for (const r of homeRunning) {
+  // Screensaver notifications, beside the clock. Most important first: a finished washer, rain
+  // that's about to start, ferry disruption, the washer's progress, then anything that's stopped working.
+  function alertsHTML() {
+    const card = (cls, ic, title, sub) => `<div class="alert ${cls}">${icon(ic)}<div class="a-txt"><div class="a-t">${title}</div>${sub ? `<div class="a-s">${sub}</div>` : ''}</div></div>`;
+    const out = homeAlerts.map((n) => card('done', 'circle-check', `${esc(n)} is finished`, ''));
+    const soon = rainSoon();
+    if (soon) out.push(card('rain', 'umbrella', soon.title, soon.sub));
+    const warn = ferryData && (ferryData.alerts || []).find((a) => a.level === 'warn');
+    if (warn) out.push(card('warn', 'triangle-alert', 'Ferry disruption', esc(warn.text)));
+    // a running washer: whole minutes, as the screensaver redraws every 15 s
+    for (const r of homeRunning) {
       const mins = r.end ? Math.max(0, Math.ceil((r.end - Date.now()) / 60e3)) : null;
       const st = r.state === 'Pause' ? 'Paused' : r.state;
-      const left = mins == null ? st : st === 'Running' ? '' : st;
-      const parts = [esc(r.name), left && esc(left), mins != null && `${mins < 60 ? mins + ' min' : Math.floor(mins / 60) + ' h ' + String(mins % 60).padStart(2, '0') + ' min'} left`,
-        r.end && 'ready ' + fmtTime(r.end)].filter(Boolean);
-      out.push(`<div class="alert running">${icon('washing-machine')} ${parts.join(' · ')}</div>`);
+      const left = mins == null ? null : `${mins < 60 ? mins + ' min' : Math.floor(mins / 60) + ' h ' + String(mins % 60).padStart(2, '0') + ' min'} left`;
+      const sub = [st !== 'Running' || !left ? st : '', left, r.end && 'ready ' + fmtTime(r.end)].filter(Boolean).join(' · ');
+      out.push(card('running', 'washing-machine', esc(r.name), esc(sub)));
     }
-    const soon = withFerry && rainSoon();
-    if (soon) out.unshift(`<div class="alert rain">${icon('umbrella')} ${soon}</div>`);
-    if (withFerry && ferryData && (ferryData.alerts || []).some((a) => a.level === 'warn')) out.push(`<div class="alert warn">${icon('triangle-alert')} Ferry disruption</div>`);
+    // devices Home Assistant can't reach, once they've been gone 2 minutes (a quick reconnect isn't news)
+    const off = Object.values(offlineSince).filter((o) => Date.now() - o.at >= 120e3).map((o) => o.name);
+    if (off.length) out.push(card('offline', 'wifi-off', off.length === 1 ? `${esc(off[0])} is offline` : `${off.length} devices offline`,
+      off.length === 1 ? 'Not responding in Home Assistant' : esc(off.join(', '))));
+    const FEEDS = { Home: "Can't reach Home Assistant", Weather: "Weather isn't updating", Ferries: "Ferry times aren't updating" };
+    for (const [k, label] of Object.entries(FEEDS)) if (errors[k] && !/mock|demo/.test(errors[k])) out.push(card('offline', 'wifi-off', label, esc(errors[k])));
     return out.join('');
   }
-  // "Rain in 8 min · 18:20" when rain starts within the next 30 minutes (screensaver only)
+  // rain within the next 30 minutes (screensaver only): { title: "Rain in 8 min", sub: "from 18:20" }
   const RAIN_WARN_MIN = 30;
   function rainSoon() {
     if (!rainSummary || !rainSummary.startsAt) return null;
     const mins = Math.round((new Date(rainSummary.startsAt) - Date.now()) / 60e3);
     if (mins > RAIN_WARN_MIN || mins < -5) return null;
-    return mins <= 0 ? `${rainSummary.kind} starting now` : `${rainSummary.kind} in ${mins} min · ${fmtTime(rainSummary.startsAt)}`;
+    return mins <= 0 ? { title: `${rainSummary.kind} starting now`, sub: '' } : { title: `${rainSummary.kind} in ${mins} min`, sub: 'from ' + fmtTime(rainSummary.startsAt) };
   }
   // On the dashboard the washer tile itself shows "Finished", so the banner is only on the screensaver.
   function renderAlerts() { $('alerts').innerHTML = ''; renderSaver(); }
@@ -1164,7 +1181,9 @@
       }
       $('s-ferries').innerHTML = items.length ? `<div class="s-label">Ferry</div>${items.join('')}` : '';
     }
-    $('s-alerts').innerHTML = alertsHTML(true);
+    const notes = alertsHTML();
+    $('s-alerts').innerHTML = notes;
+    $('saver-inner').classList.toggle('has-notes', !!notes);
     renderSaverMusic();
   }
   // now playing on the screensaver: one line per song that's actually playing (grouped speakers
