@@ -387,7 +387,7 @@ async function homeState() {
     }),
     roomOrder: config.roomOrder || [],
     scenes: Object.fromEntries(Object.entries(scenes).map(([room, list]) => [room, (Array.isArray(list) ? list : [])
-      .map((sc) => ({ name: String(sc.name || ''), icon: sc.icon, active: sceneActive(sc, states) }))])),
+      .map((sc) => ({ name: String(sc.name || ''), icon: sc.icon, active: sceneActive(sc, states), targets: sceneTargets(sc) }))])),
     tiles: tiles.map((t) => ({
       ...t,
       room: t.room || areas[t.entity] || 'Other',
@@ -453,6 +453,18 @@ async function lightsAdjust(room, v) {
     calls.push(haFetch('/api/services/light/turn_on', { method: 'POST', body: JSON.stringify({ entity_id: s.entity_id, ...data, transition: 1 }) }));
   }
   await Promise.all(calls);
+}
+// What a scene will do to each tile, so the dashboard can show it before the lights report back:
+// { tile entity: { on, brightness_pct, color_temp_kelvin, hs_color } }. A group tile follows its first bulb in the scene.
+function sceneTargets(s) {
+  const parts = sceneParts(s), out = {};
+  for (const t of tiles.filter((x) => x.entity.startsWith('light.'))) {
+    const hits = members(t).map((e) => parts.find((p) => p.ids.includes(e))).filter(Boolean);
+    if (!hits.length) continue;
+    const lit = hits.find((p) => !p.set.off);
+    out[t.entity] = lit ? { on: true, ...lit.set } : { on: false };
+  }
+  return out;
 }
 function sceneActive(s, states) {
   const parts = sceneParts(s);
@@ -795,7 +807,8 @@ async function homeAction(entity, action, value, single = false) {
     if (HA_LIVE) return void await haFetch('/api/services/fan/set_preset_mode', { method: 'POST', body: JSON.stringify({ entity_id: entity, preset_mode: value }) });
     Object.assign(demoState[entity], { state: 'on' }); demoState[entity].attributes.preset_mode = value; return;
   }
-  if (action === 'scene') return runScene(String(value?.room || ''), Number(value?.i));
+  // a scene answers straight away (the screen already shows it); the lights follow over the next second
+  if (action === 'scene') { const room = String(value?.room || ''), i = Number(value?.i); if (!(scenes[room] || [])[i]) throw new Error('No such scene'); runScene(room, i).catch((e) => console.error('scene:', e.message)); return; }
   if (action === 'lights_adjust') return lightsAdjust(String(value?.room || ''), value);
   if (action === 'room_lights') return roomLights(String(value?.room || ''), Boolean(value?.on));
   if (!allowed.has(entity)) throw new Error('Entity not in config: ' + entity);

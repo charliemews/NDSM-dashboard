@@ -404,14 +404,35 @@
   let lastHome = null;
   const reached = (want, st) => st === want || (want === 'open' && st === 'opening') || (want === 'closed' && st === 'closing');
   function expectState(t, state) { expect[t.entity] = { state, until: Date.now() + 6000 }; }
+  // brightness and white or colour asked for, as Home Assistant reports them, so the tile shows them now
+  function lightAttrs(v) {
+    const a = {};
+    if (v.brightness_pct) a.brightness = Math.round(v.brightness_pct * 2.55);
+    if (v.color_temp_kelvin) Object.assign(a, { color_mode: 'color_temp', color_temp_kelvin: v.color_temp_kelvin });
+    if (v.hs_color) Object.assign(a, { color_mode: 'hs', hs_color: v.hs_color });
+    return Object.keys(a).length ? a : null;
+  }
+  function attrsReached(want, got) {
+    if (!want) return true;
+    if (want.brightness != null && Math.abs((got.brightness || 0) - want.brightness) > 12) return false;
+    if (want.color_temp_kelvin != null && Math.abs((got.color_temp_kelvin || 0) - want.color_temp_kelvin) > 150) return false;
+    return true;
+  }
+  let sceneExpect = null;
 
   function renderHome(h) {
     lastHome = h;
     for (const t of h.tiles) {
       const x = expect[t.entity];
       if (!x) continue;
-      if (reached(x.state, t.state) || Date.now() > x.until) delete expect[t.entity];
-      else t.state = x.state;
+      if ((reached(x.state, t.state) && attrsReached(x.attrs, t.attributes)) || Date.now() > x.until) delete expect[t.entity];
+      else { t.state = x.state; if (x.attrs) t.attributes = { ...t.attributes, ...x.attrs }; }
+    }
+    // a scene just picked shows as the one on until the lights report it (or 6 s pass)
+    if (sceneExpect && h.scenes && h.scenes[sceneExpect.room]) {
+      const list = h.scenes[sceneExpect.room];
+      if (list[sceneExpect.i]?.active || Date.now() > sceneExpect.until) sceneExpect = null;
+      else list.forEach((sc, i) => { sc.active = i === sceneExpect.i; });
     }
     const alerts = [], running = [];
     // not connected to Home Assistant: say so in the status line, like mock weather and ferries
@@ -503,10 +524,28 @@
     const t = list.find((x) => x.entity === entity);
     if (t && action === 'toggle') expectState(t, t.state === 'on' ? 'off' : 'on');
     if (t && (action === 'open' || action === 'close')) expectState(t, action === 'open' ? 'open' : 'closed');
+    if (action === 'scene') {
+      const sc = ((lastHome?.scenes || {})[value.room] || [])[value.i];
+      if (sc) {
+        sceneExpect = { room: value.room, i: value.i, until: Date.now() + 6000 };
+        for (const [e, v] of Object.entries(sc.targets || {})) {
+          const x = list.find((y) => y.entity === e);
+          if (x && x.state !== 'unavailable') expect[e] = { state: v.on ? 'on' : 'off', attrs: v.on ? lightAttrs(v) : null, until: Date.now() + 6000 };
+        }
+      }
+    }
+    if (action === 'lights_adjust') for (const x of list) {
+      if (!(value.entities || []).includes(x.entity) || x.state === 'unavailable') continue;
+      const c = lightCaps(x), v = {};
+      if (value.brightness_pct && c.dim) v.brightness_pct = value.brightness_pct;
+      if (value.color_temp_kelvin && c.temp) v.color_temp_kelvin = value.color_temp_kelvin;
+      if (value.hs_color && c.colour) v.hs_color = value.hs_color;
+      if (Object.keys(v).length) expect[x.entity] = { state: 'on', attrs: lightAttrs(v), until: Date.now() + 6000 };
+    }
     if (action === 'room_lights') for (const x of list) if (x.room === value.room && x.entity.startsWith('light.') && x.state !== 'unavailable') expectState(x, value.on ? 'on' : 'off');
-    const quick = Object.keys(expect).length && ['toggle', 'open', 'close', 'room_lights'].includes(action);
+    const quick = (Object.keys(expect).length || sceneExpect) && ['toggle', 'open', 'close', 'room_lights', 'scene', 'lights_adjust'].includes(action);
     if (quick && lastHome) renderHome(lastHome);
-    if (quick) [900, 2000, 4000].forEach((ms) => setTimeout(loadHome, ms));
+    if (quick && action !== 'lights_adjust') [900, 2000, 4000].forEach((ms) => setTimeout(loadHome, ms)); // the colour wheel sends often: it asks for its own
     homeBusy = true;
     if (el) el.classList.add('busy');
     try { renderHome(await api('/api/home/action', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ entity, action, value }) })); }
@@ -1323,8 +1362,7 @@
     if (b) {
       $('sc-grid').querySelectorAll('.sc-btn').forEach((x) => x.classList.toggle('on', x === b));
       scTouched = 0;
-      [1500, 3500].forEach((ms) => setTimeout(loadHome, ms));
-      return act(null, 'scene', { room: scenesRoom, i: Number(b.dataset.sc) }, b);
+      return act(null, 'scene', { room: scenesRoom, i: Number(b.dataset.sc) }, null);
     }
     const l = ev.target.closest('[data-scl]');
     if (l) {
