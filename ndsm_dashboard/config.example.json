@@ -15,7 +15,7 @@
     "walkMinutes": 6
   },
   "screensaver": {
-    "idleMinutes": 10
+    "idleSeconds": 30
   },
   "music": [
     {

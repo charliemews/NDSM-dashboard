@@ -135,7 +135,7 @@ The older approach, a ▶ button that runs an iPad Shortcut (`musicShortcuts`), 
 | `ferry.lines` | Order of the ferry lines on screen, e.g. `["F7", "F4"]`. |
 | `ferry.walkMinutes` | Your walk to the pier. In the timetable, boats you can no longer make are dimmed and the next one you can catch is outlined. `0` treats every boat as catchable. |
 | `ferry.timingPointCodes` | OVapi stop code(s) of the ferry stop. Leave empty for the NDSM pier (`30009902`). |
-| `screensaver.idleMinutes` | Screensaver after this many minutes without a touch. `0` turns it off. Default 10. |
+| `screensaver.idleSeconds` | Screensaver after this many seconds without a touch. `0` turns it off. Default 30. (The older `idleMinutes` still works if `idleSeconds` isn't set.) |
 | `music` | Speakers, in display order (main speaker first). Each has `entity`, `name` and `icon`. Use the **Music Assistant** entity, so the dashboard shows and controls what Music Assistant plays. For the KEF, add `"sourceEntity"` with the **KEF Connector** entity: the input picker (Wi-Fi, Aux/Record player…) uses that one. Add `"secondary": true` to show a speaker as a slim volume row unless it's playing. |
 | *(Browse)* | Uses the Music Assistant speakers in `music`. "Recently played" lists what you started from the dashboard (kept in `recent.json` next to `config.json`). "Favourites" shows what you've hearted in Music Assistant (playlists, albums, artists, radio, songs). Below them are your Music Assistant playlists. The speakers you pick are remembered on the iPad. |
 | `musicAssistant` | Optional. `{ "url": "http://<pi-ip>:8095", "token": "…" }`. With a token (Music Assistant → Settings → Profile → Long-lived access tokens), Browse also shows your Apple Music recently played, stations (Stations for You, artist stations) and your own Apple Music playlists. Restart the app after changing it. |
@@ -203,7 +203,7 @@ The `icon` of a tile, speaker or music button is the name of a line icon:
 - **Starting music:** the ▶ buttons go through Music Assistant, which plays Apple Music to the speakers over AirPlay. Music Assistant's Apple Music support is marked beta. If it acts up, use **Open Apple Music**, Siri or your phone. When music is AirPlayed from a phone, a HomePod sometimes reports less track info.
 
 **Screensaver.**
-- **When:** after `idleMinutes` without a touch, day or night, the screen shows a large clock, temperature, rain, the next boats and any alerts.
+- **When:** after `idleSeconds` without a touch (30 by default), day or night, the screen shows a large clock, temperature, rain, the next boats and any alerts.
 - **Now playing:** while music plays, the song, artist and speakers, with a small dimmed cover. Paused music isn't shown.
 - **Rain warning:** when rain is due within 30 minutes, an umbrella line counts down to it ("Rain in 12 min · 18:20").
 - **One look:** the same dim screen day and night (older `nightStart`, `nightEnd` and `nightIdleMinutes` settings are ignored).

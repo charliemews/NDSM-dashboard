@@ -12,7 +12,7 @@
 
   // ------------------------------------------------------------ util
   async function api(path, opts) {
-    const r = await fetch(path, opts);
+    const r = await fetch(path, { cache: 'no-store', ...opts });
     const j = await r.json();
     if (!r.ok) throw new Error(j.error || r.status);
     return j;
@@ -1081,7 +1081,12 @@
   // ------------------------------------------------------------ screensaver: one look, day and night
   // iPadOS doesn't let a web page change the backlight, so the screensaver dims by going
   // near-black. For a truly dark screen at night, see the Shortcuts tip in the README.
-  let lastTouch = Date.now();
+  // The idle clock survives a reload (after an add-on update or the 6-hourly refresh), so reloads don't keep
+  // pushing the screensaver back; if it was on before the reload, it comes straight back on.
+  let lastTouch = Number(sessionStorage.getItem('lastTouch')) || Date.now();
+  if (lastTouch > Date.now()) lastTouch = Date.now();
+  setInterval(() => sessionStorage.setItem('lastTouch', String(lastTouch)), 5e3);
+  addEventListener('pagehide', () => sessionStorage.setItem('lastTouch', String(lastTouch)));
   let saverMode = null; // null | 'on'
   function showSaver() {
     closeShare();
@@ -1089,11 +1094,13 @@
     $('saver').hidden = false;
     renderSaver();
   }
-  function hideSaver() { saverMode = null; $('saver').hidden = true; lastTouch = Date.now(); }
+  function hideSaver() { saverMode = null; $('saver').hidden = true; lastTouch = Date.now(); sessionStorage.setItem('lastTouch', String(lastTouch)); }
   function checkIdle() {
     if (saverMode) return;
-    const limit = (cfg.screensaver || {}).idleMinutes ?? 10;
-    if (limit > 0 && Date.now() - lastTouch >= limit * 60e3) showSaver();
+    // screensaver.idleSeconds (default 30); the older idleMinutes still works
+    const sc = cfg.screensaver || {};
+    const limit = sc.idleSeconds != null ? Number(sc.idleSeconds) : sc.idleMinutes != null ? Number(sc.idleMinutes) * 60 : 30;
+    if (limit > 0 && Date.now() - lastTouch >= limit * 1e3) showSaver();
   }
   function renderSaver() {
     if (!saverMode) return;
@@ -1195,7 +1202,9 @@
     setupShare();
     tickClock(); loadAll();
     setInterval(tickClock, 1000);
-    setInterval(() => { checkIdle(); renderSaver(); }, 15e3);
+    setInterval(checkIdle, 5e3);  // a short idle time needs a quick check
+    setInterval(renderSaver, 15e3);
+    setTimeout(checkIdle, 2000); // after a reload, back to the screensaver straight away if it was idle
     setInterval(renderFerries, 15e3);   // countdowns
     setInterval(loadFerries, 30e3);
     setInterval(loadHome, 10e3);
