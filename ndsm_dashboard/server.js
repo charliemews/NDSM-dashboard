@@ -237,6 +237,13 @@ function demoInitial(t) {
   if (d === 'cover') return { state: 'open', attributes: {} };
   if (d === 'lock') return { state: 'locked', attributes: {} };
   if (d === 'scene' || d === 'script') return { state: 'idle', attributes: {} };
+  if (d === 'light') {
+    // demo lights: alternate between a colour bulb, a dimmable bulb and a plain plug
+    const i = tiles.indexOf(t) % 3;
+    const modes = [['color_temp', 'xy'], ['brightness'], ['onoff']][i];
+    return { state: i === 2 ? 'off' : 'on', attributes: { supported_color_modes: modes, ...(i < 2 ? { brightness: 150 } : {}),
+      ...(i === 0 ? { color_mode: 'color_temp', color_temp_kelvin: 2700, min_color_temp_kelvin: 2000, max_color_temp_kelvin: 6535 } : {}) } };
+  }
   return { state: Math.random() > 0.5 ? 'on' : 'off', attributes: {} };
 }
 
@@ -303,10 +310,39 @@ async function homeState() {
   };
 }
 
-// action: toggle | activate | open | close | lock | unlock | set_temperature (value)
+// Light settings from the press-and-hold panel: { on, brightness_pct, color_temp_kelvin, hs_color }.
+// Only known keys with numbers in range get through to Home Assistant.
+function lightSettings(v) {
+  const num = (x, lo, hi) => (Number.isFinite(Number(x)) ? Math.min(hi, Math.max(lo, Number(x))) : undefined);
+  const out = {};
+  if (v && v.on === false) return { off: true };
+  const b = num(v?.brightness_pct, 1, 100); if (b !== undefined) out.brightness_pct = Math.round(b);
+  const k = num(v?.color_temp_kelvin, 1500, 9000); if (k !== undefined) out.color_temp_kelvin = Math.round(k);
+  if (Array.isArray(v?.hs_color) && v.hs_color.length === 2) {
+    const h = num(v.hs_color[0], 0, 360), s = num(v.hs_color[1], 0, 100);
+    if (h !== undefined && s !== undefined) { out.hs_color = [h, s]; delete out.color_temp_kelvin; }
+  }
+  return out;
+}
+
+// action: toggle | activate | open | close | lock | unlock | set_temperature (value) | light (settings)
 async function homeAction(entity, action, value) {
   if (!allowed.has(entity)) throw new Error('Entity not in config: ' + entity);
   const domain = entity.split('.')[0];
+  if (action === 'light') {
+    if (domain !== 'light') throw new Error('Not a light: ' + entity);
+    const { off, ...settings } = lightSettings(value);
+    if (HA_LIVE) {
+      await haFetch(`/api/services/light/${off ? 'turn_off' : 'turn_on'}`, { method: 'POST', body: JSON.stringify({ entity_id: entity, ...settings }) });
+      return;
+    }
+    const s = demoState[entity];
+    s.state = off ? 'off' : 'on';
+    if (settings.brightness_pct) s.attributes.brightness = Math.round(settings.brightness_pct * 2.55);
+    if (settings.color_temp_kelvin) Object.assign(s.attributes, { color_mode: 'color_temp', color_temp_kelvin: settings.color_temp_kelvin, hs_color: null });
+    if (settings.hs_color) Object.assign(s.attributes, { color_mode: 'hs', hs_color: settings.hs_color, color_temp_kelvin: null });
+    return;
+  }
   const call = {
     toggle: [domain === 'light' || domain === 'switch' || domain === 'fan' || domain === 'input_boolean' ? domain : 'homeassistant', 'toggle'],
     activate: [domain, 'turn_on'],

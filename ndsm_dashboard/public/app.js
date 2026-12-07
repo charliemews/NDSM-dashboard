@@ -250,13 +250,18 @@
           <div class="climate"><button data-step="-0.5" aria-label="Lower">${icon('minus')}</button><div class="target">${target}°</div><button data-step="0.5" aria-label="Higher">${icon('plus')}</button></div>
         </div>`;
       }
-      let label = st, on = false;
-      if (kind === 'toggle') { on = st === 'on'; label = on ? 'On' : 'Off'; }
+      let label = st, on = false, adjustable = '';
+      if (kind === 'toggle') {
+        on = st === 'on'; label = on ? 'On' : 'Off';
+        const pct = brightnessPct(t);
+        if (on && pct != null) label += ` · ${pct}%`;
+        if (lightCaps(t).dim) adjustable = ' adjustable';
+      }
       if (kind === 'scene') label = 'Tap to run';
       if (kind === 'cover') { on = st === 'open'; label = st[0].toUpperCase() + st.slice(1); }
       if (kind === 'lock') { on = st === 'unlocked'; label = armed[t.entity] ? 'Tap again to unlock' : st[0].toUpperCase() + st.slice(1); }
       if (kind === 'sensor') label = `${st}${t.attributes.unit_of_measurement || t.unit || ''}`;
-      return `<button class="tile${on ? ' on' : ''}${armed[t.entity] ? ' armed' : ''}${unavailable}" ${base}>
+      return `<button class="tile${on ? ' on' : ''}${adjustable}${armed[t.entity] ? ' armed' : ''}${unavailable}" ${base}>
         <div class="ic">${itemIcon(t)}</div><div><div class="nm">${esc(t.name)}</div><div class="st">${esc(label)}</div></div></button>`;
     };
     // group by room: config roomOrder first, then in order of appearance; "Other" last
@@ -273,6 +278,7 @@
     homeAlerts = alerts;
     renderAlerts();
     renderMusic(h.music || []);
+    if (sheetEntity) updateSheetHead();
   }
 
   async function act(entity, action, value, el) {
@@ -283,7 +289,112 @@
     finally { homeBusy = false; if (el) el.classList.remove('busy'); }
   }
 
-  $('tiles').addEventListener('click', (ev) => {
+  // ------------------------------------------------------------ lights: press and hold for brightness and colour
+  const COLOUR_MODES = ['hs', 'xy', 'rgb', 'rgbw', 'rgbww'];
+  function lightCaps(t) {
+    if (!t.entity.startsWith('light.')) return {};
+    const m = t.attributes.supported_color_modes || [];
+    return { dim: m.some((x) => x !== 'onoff'), temp: m.includes('color_temp'), colour: m.some((x) => COLOUR_MODES.includes(x)) };
+  }
+  function brightnessPct(t) {
+    const b = t.attributes.brightness;
+    return b == null ? null : Math.max(1, Math.round(b / 2.55));
+  }
+  const tileByEntity = (entity) => JSON.parse($('tiles').dataset.json || '[]').find((x) => x.entity === entity);
+
+  let sheetEntity = null, pressTimer = null, pressAt = null, longPressed = false;
+  const tilesEl = $('tiles');
+  tilesEl.addEventListener('pointerdown', (ev) => {
+    const tile = ev.target.closest('.tile.adjustable');
+    if (!tile) return;
+    longPressed = false;
+    pressAt = { x: ev.clientX, y: ev.clientY };
+    clearTimeout(pressTimer);
+    pressTimer = setTimeout(() => { pressTimer = null; longPressed = true; openSheet(tile.dataset.entity); }, 450);
+  });
+  tilesEl.addEventListener('pointermove', (ev) => {
+    if (pressTimer && pressAt && Math.hypot(ev.clientX - pressAt.x, ev.clientY - pressAt.y) > 10) { clearTimeout(pressTimer); pressTimer = null; }
+  });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach((e) => tilesEl.addEventListener(e, () => { clearTimeout(pressTimer); pressTimer = null; }));
+  tilesEl.addEventListener('contextmenu', (ev) => { if (ev.target.closest('.tile.adjustable')) ev.preventDefault(); });
+
+  const SWATCHES = [
+    { label: 'Warm', k: 2700, css: '#ffc07a' }, { label: 'Daylight', k: 5000, css: '#fff4e0' },
+    { label: 'Red', hs: [0, 90] }, { label: 'Orange', hs: [25, 95] }, { label: 'Yellow', hs: [50, 90] }, { label: 'Green', hs: [120, 80] },
+    { label: 'Teal', hs: [175, 80] }, { label: 'Blue', hs: [230, 85] }, { label: 'Purple', hs: [275, 75] }, { label: 'Pink', hs: [320, 65] },
+  ];
+  const hsCss = ([h, s]) => `hsl(${h}, ${s}%, 60%)`;
+
+  function openSheet(entity) {
+    const t = tileByEntity(entity);
+    if (!t) return;
+    sheetEntity = entity;
+    const caps = lightCaps(t), a = t.attributes;
+    const bri = brightnessPct(t) ?? 100;
+    const minK = a.min_color_temp_kelvin || 2000, maxK = a.max_color_temp_kelvin || 6500;
+    const k = a.color_temp_kelvin || 2700, hue = Math.round(a.hs_color?.[0] ?? 30);
+    const swatches = SWATCHES.filter((s) => (s.k ? caps.temp : caps.colour));
+    $('ls-card').innerHTML = `
+      <div class="ls-head"><div><div class="ls-name">${esc(t.name)}</div><div class="ls-state" id="ls-state"></div></div>
+        <button class="ls-power" id="ls-power" aria-label="On or off">${icon('power')}</button></div>
+      ${caps.dim ? `<div class="ls-label">Brightness <span id="ls-bri-v">${bri}%</span></div>
+        <input type="range" class="ls-range ls-bri" id="ls-bri" min="1" max="100" value="${bri}">` : ''}
+      ${caps.temp ? `<div class="ls-label">White</div>
+        <input type="range" class="ls-range ls-temp" id="ls-temp" min="${minK}" max="${maxK}" step="50" value="${Math.min(maxK, Math.max(minK, k))}">` : ''}
+      ${caps.colour ? `<div class="ls-label">Colour</div>
+        <input type="range" class="ls-range ls-hue" id="ls-hue" min="0" max="359" value="${hue}">` : ''}
+      ${swatches.length ? `<div class="ls-swatches">${swatches.map((s, i) =>
+        `<button class="ls-swatch" data-sw="${i}" style="background:${s.css || hsCss(s.hs)}" aria-label="${s.label}"></button>`).join('')}</div>` : ''}
+      <button class="ls-done" id="ls-done">Done</button>`;
+    $('ls-card').dataset.swatches = JSON.stringify(swatches);
+    updateSheetHead();
+    $('light-sheet').hidden = false;
+  }
+  function closeSheet() { sheetEntity = null; $('light-sheet').hidden = true; }
+  function updateSheetHead() {
+    const t = tileByEntity(sheetEntity);
+    if (!t || !$('ls-state')) return;
+    const on = t.state === 'on', pct = brightnessPct(t);
+    $('ls-state').textContent = t.state === 'unavailable' ? 'Unavailable' : on ? `On${pct != null ? ' · ' + pct + '%' : ''}` : 'Off';
+    $('ls-power').classList.toggle('on', on);
+  }
+
+  // Sliders send while you drag, at most one request at a time; the latest values win.
+  let pending = null, inflight = false;
+  function sendLight(settings) {
+    pending = { ...(pending || {}), ...settings };
+    if (settings.hs_color) delete pending.color_temp_kelvin;
+    if (settings.color_temp_kelvin) delete pending.hs_color;
+    if (!inflight) flushLight();
+  }
+  async function flushLight() {
+    if (!pending || !sheetEntity) { pending = null; return; }
+    const s = pending; pending = null; inflight = true;
+    try { await act(sheetEntity, 'light', s, null); } finally { inflight = false; }
+    if (pending) flushLight();
+  }
+  $('light-sheet').addEventListener('input', (ev) => {
+    const id = ev.target.id, v = Number(ev.target.value);
+    if (id === 'ls-bri') { $('ls-bri-v').textContent = v + '%'; sendLight({ brightness_pct: v }); }
+    if (id === 'ls-temp') sendLight({ color_temp_kelvin: v });
+    if (id === 'ls-hue') sendLight({ hs_color: [v, 90] });
+  });
+  $('light-sheet').addEventListener('click', (ev) => {
+    if (ev.target.id === 'light-sheet' || ev.target.closest('#ls-done')) return closeSheet();
+    if (ev.target.closest('#ls-power')) {
+      const t = tileByEntity(sheetEntity);
+      return sendLight(t && t.state === 'on' ? { on: false } : { on: true });
+    }
+    const sw = ev.target.closest('[data-sw]');
+    if (sw) {
+      const s = JSON.parse($('ls-card').dataset.swatches)[Number(sw.dataset.sw)];
+      if (s.k) { if ($('ls-temp')) $('ls-temp').value = s.k; sendLight({ color_temp_kelvin: s.k }); }
+      else { if ($('ls-hue')) $('ls-hue').value = s.hs[0]; sendLight({ hs_color: s.hs }); }
+    }
+  });
+
+  tilesEl.addEventListener('click', (ev) => {
+    if (longPressed) { longPressed = false; return; } // the press-and-hold opened the light panel
     const tile = ev.target.closest('[data-entity]');
     if (!tile) return;
     const entity = tile.dataset.entity, kind = tile.dataset.kind;

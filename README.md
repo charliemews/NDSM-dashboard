@@ -147,7 +147,7 @@ What to fill in:
 
 | Entity | Tile |
 |---|---|
-| `light`, `switch`, `fan`, `input_boolean` | Tap to toggle on/off. |
+| `light`, `switch`, `fan`, `input_boolean` | Tap to toggle on/off. For lights that can dim, press and hold for brightness, and white tone and colour where the light supports them. |
 | `scene`, `script` | Tap to run. |
 | `climate` | Full-width row with − / + for the target temperature (0.5° steps). |
 | `cover` (blinds) | Tap to open/close. |
