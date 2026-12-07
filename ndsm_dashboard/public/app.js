@@ -1236,7 +1236,7 @@
       <img src="/api/qr?i=${it.i}" alt="QR code">
       <div class="t">${esc(it.title)}</div>
       ${it.subtitle ? `<div class="sub">${esc(it.subtitle)}</div>` : ''}
-      ${it.type === 'wifi' ? `<div class="cred">Network <b>${esc(it.ssid)}</b>${it.password ? `<br>Password <b>${esc(it.password)}</b>` : ''}</div>` : ''}
+      ${it.type === 'wifi' ? `<div class="cred"><div><span>Network</span><b>${esc(it.ssid)}</b></div>${it.password ? `<div><span>Password</span><b class="pw">${esc(it.password)}</b></div>` : ''}</div>` : ''}
     </div>`).join('');
   }
   function closeShare() { $('share').hidden = true; clearTimeout(shareTimer); }
