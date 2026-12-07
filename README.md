@@ -19,7 +19,8 @@ A full-screen dashboard for a wall-mounted iPad, laid out for the **iPad Pro 12.
   - **Speakers:** at the bottom of the music panel, one volume bar per speaker (drag anywhere on the bar), and the KEF's inputs (Wi-Fi, TV, optical...).
   - **Start buttons:** each one groups the speakers and starts a playlist through Music Assistant.
 - **Right, home controls**, grouped by room with Living room first. This column also has the washing machine status, which shows a green banner when the wash is done.
-- **Bottom of the Home tile:** alerts (like the washing machine being done), any data errors, and in the bottom-right corner a **QR code** button guests scan to join the Wi-Fi.
+- **Wi-Fi QR button** at the top right of the Home tile: guests scan it to join the Wi-Fi.
+- **Bottom of the Home tile:** alerts (like the washing machine being done) and any data errors.
 - **Screensaver:** a calm clock screen after a few idle minutes, much dimmer at night.
 
 It runs as a Home Assistant add-on on the Raspberry Pi, next to Home Assistant. Ferries and weather need no API keys.
@@ -140,7 +141,7 @@ The older approach, a ▶ button that runs an iPad Shortcut (`musicShortcuts`), 
 | `musicStart` | Start-music buttons (Music Assistant): `{ "name": "Dinner", "media": "playlist name", "players": ["media_player.<kef>", "media_player.<bathroom>"], "volume": 0.3, "icon": "play" }`. The first player leads; the others join it. `media` is a playlist name as Music Assistant shows it (or a URI); leave it out to resume what was playing. Optional: `"type"` (`playlist`, `album`, `artist`, `track` or `radio`; default `playlist`) and `"radio": true` to keep playing similar music afterwards. |
 | `musicShortcuts` | Older alternative: buttons that run an iPad Shortcut, `{ "name": "button text", "shortcut": "exact Shortcut name", "icon": "play" }`. iPadOS asks for permission each time. |
 | `sourceLabels` | Friendly names for speaker inputs, e.g. `"analog": "Record player"`. Matching ignores upper and lower case. |
-| `share` | The Wi-Fi QR code: `{ "type": "wifi", "title": "Wi-Fi", "subtitle": "…", "ssid": "network name", "password": "…", "showPassword": true }`. Add `"hidden": true` for a hidden network. |
+| `share` | The Wi-Fi QR code: `{ "type": "wifi", "title": "Wi-Fi", "subtitle": "…", "ssid": "network name", "password": "…", "showPassword": true }`. Add `"hidden": true` for a hidden network, `"security": "WEP"` for very old routers. |
 | `roomOrder` | Order of the rooms in the Home column, e.g. `["Living room", "Kitchen", "Bedroom", "Bathroom", "Whole home"]`. Rooms not listed come after these; "Other" comes last. |
 | `tiles` | Your devices (see below). Only entities listed here can be controlled through the dashboard. |
 | `homeAssistant.url` / `token` | **Only outside the add-on** (see [Running without the add-on](#running-without-the-add-on)). Leave them as they are in the add-on. |
@@ -201,6 +202,8 @@ The `icon` of a tile, speaker or music button is the name of a line icon:
 - **Content position:** it drifts slowly to a new spot every minute so nothing sits on the same pixels all night.
 
 **Wi-Fi QR code.**
+- **Setting it up:** in `config.json`, fill in the `share` entry with your network name (`ssid`) and `password`, then restart the add-on. A guest network is best. The button only appears when there is a `share` entry.
+- **Options:** `"showPassword": false` leaves the password off the card (the QR code still contains it). `"hidden": true` for a hidden network, `"security": "WEP"` for very old routers. `"security"` defaults to `"WPA"` (also right for WPA2/WPA3); use `"WEP"` for very old routers, and leave `password` empty for an open network.
 - **Opening it:** the QR button shows the code full screen, with the network name and password as text for laptops.
 - **Closing it:** tap anywhere. It also closes by itself after 3 minutes.
 - **Privacy:** the password is stored in `config.json` on the Pi and is visible to anyone who opens the dashboard on your network.

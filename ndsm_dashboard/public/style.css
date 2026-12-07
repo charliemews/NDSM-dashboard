@@ -37,7 +37,7 @@ body { display: flex; flex-direction: column;
 .small { font-size: 13px; font-weight: 400; }
 
 /* left column runs full height: clock, weather, ferries as three tiles.
-   all three columns run to the bottom; the bar (alerts, status, Wi-Fi QR) sits at the bottom of the home tile. */
+   all three columns run to the bottom; alerts and status sit at the bottom of the home tile. */
 main { flex: 1; min-height: 0; display: grid; grid-template-columns: 0.95fr 2.4fr; gap: 14px; }
 .info-col { display: flex; flex-direction: column; gap: 14px; min-height: 0; }
 .info-col .panel { flex: 0 1 auto; }
@@ -537,3 +537,9 @@ button.start { border: 0; font-family: inherit; cursor: pointer; }
   #home-panel .climate button { width: 58px; height: 58px; }
   #home-panel .tile.adjustable::after { top: 11px; right: 12px; }
 }
+
+/* Wi-Fi QR button: right-hand end of the Home heading */
+#home-panel h2 { align-items: baseline; }
+.icon-btn.h-btn { margin: -14px 0 -14px auto; width: 44px; height: 44px; flex: none; align-self: center; }
+.icon-btn.h-btn svg.i { width: 22px; height: 22px; }
+.icon-btn.h-btn[hidden] { display: none; }
