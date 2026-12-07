@@ -726,15 +726,12 @@ html.modal-open, html.modal-open body { position: fixed; inset: 0; width: 100%; 
 .bl-btns button:active { background: var(--rust-soft); }
 .bl-btns button.busy { opacity: .55; }
 
-/* air purifier: mode buttons in the tile */
-.pur-mode { border: 0; border-radius: 99px; padding: 8px 14px; font: inherit; font-size: 13px; font-weight: 700; background: var(--panel); color: var(--muted); cursor: pointer; }
-.pur-mode.on { background: var(--emerald); color: var(--bg); }
-.pur-mode.busy { opacity: .55; pointer-events: none; }
-
-/* air purifier: mode buttons in the tile */
-.pur-mode { border: 0; border-radius: 99px; padding: 8px 14px; font: inherit; font-size: 13px; font-weight: 700; background: var(--panel); color: var(--muted); cursor: pointer; }
-.pur-mode.on { background: var(--emerald); color: var(--bg); }
-.pur-mode.busy { opacity: .55; pointer-events: none; }
+/* air purifier window: readings, then modes */
+.pur-read { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.pur-read div { background: var(--panel-2); border-radius: 16px; padding: 12px 14px; }
+.pur-read b { display: block; font-family: var(--serif); font-size: 28px; font-weight: 400; }
+.pur-read span { color: var(--muted); font-size: 13px; }
+#pur-modes button.busy { opacity: .55; pointer-events: none; }
 
 
 

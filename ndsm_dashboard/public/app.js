@@ -363,20 +363,39 @@
       alert: done && !dismissed[t.entity] ? t.name : null, running };
   }
 
-  // Air purifier: tap to turn on/off; mode buttons (Auto, Sleep...); PM2.5 and allergen index alongside.
+  // Air purifier: a normal tile, tap to turn on/off, press and hold for its modes and air readings.
   // Philips allergen index: 1-3 good, 4-6 fair, 7-9 poor, 10-12 very poor.
   const PRESET_LABEL = { auto: 'Auto', sleep: 'Sleep', medium: 'Medium', turbo: 'Turbo', allergen: 'Allergen', pollution: 'Pollution' };
   const iaiLevel = (n) => (n <= 3 ? 'good' : n <= 6 ? 'fair' : n <= 9 ? 'poor' : 'very poor');
+  const purNum = (x) => (x && Number.isFinite(parseFloat(x.state)) ? parseFloat(x.state) : null);
+  function purMode(t) {
+    const a = t.attributes;
+    return t.state === 'on' ? PRESET_LABEL[a.preset_mode] || (a.preset_mode ? String(a.preset_mode).replace(/^./, (c) => c.toUpperCase()) : 'On')
+      : t.state === 'unavailable' ? 'Unavailable' : 'Off';
+  }
   function purifierTile(t, base) {
-    const on = t.state === 'on', a = t.attributes, r = t.readings || {};
-    const num = (x) => (x && Number.isFinite(parseFloat(x.state)) ? parseFloat(x.state) : null);
-    const pm = num(r.pm25), iai = num(r.allergen);
-    const mode = on ? PRESET_LABEL[a.preset_mode] || (a.preset_mode ? String(a.preset_mode).replace(/^./, (c) => c.toUpperCase()) : 'On') : t.state === 'unavailable' ? 'Unavailable' : 'Off';
-    const facts = [mode, pm != null ? `PM2.5 ${pm} ${r.pm25.unit || 'µg/m³'}` : '', iai != null ? `Allergen ${iai} · ${iaiLevel(iai)}` : ''].filter(Boolean).join(' · ');
-    const modes = (a.preset_modes || []).map((m) => `<button class="pur-mode${on && a.preset_mode === m ? ' on' : ''}" data-preset="${esc(m)}">${esc(PRESET_LABEL[m] || m)}</button>`).join('');
-    return `<div class="tile wide-row has-ctl${on ? ' on' : ''}${t.state === 'unavailable' ? ' unavailable' : ''}" ${base} role="button">
-      <div class="ic">${itemIcon(t)}</div><div><div class="nm">${esc(t.name)}</div><div class="st">${esc(facts)}</div></div>
-      ${modes ? `<div class="wash-ctl">${modes}</div>` : ''}</div>`;
+    const on = t.state === 'on', label = purMode(t);
+    return `<button class="tile adjustable${on ? ' on' : ''}${t.state === 'unavailable' ? ' unavailable' : ''}" ${base}>
+      <div class="ic">${itemIcon(t)}</div><div><div class="nm">${esc(t.name)}</div><div class="st">${esc(label)}</div></div></button>`;
+  }
+  function openPurifier(t) {
+    sheetEntity = t.entity;
+    $('ls-card').innerHTML = `
+      <div class="ls-head"><div><div class="ls-name">${esc(t.name)}</div><div class="ls-state" id="ls-state"></div></div>
+        <button class="ls-power" id="ls-power" aria-label="On or off">${icon('power')}</button></div>
+      <div class="pur-read" id="pur-read"></div>
+      ${(t.attributes.preset_modes || []).length ? `<div class="ls-label">Mode</div><div class="ls-effects" id="pur-modes"></div>` : ''}`;
+    updateSheetHead();
+    $('light-sheet').hidden = false;
+  }
+  function purifierHead(t) {
+    const on = t.state === 'on', r = t.readings || {}, pm = purNum(r.pm25), iai = purNum(r.allergen);
+    $('ls-state').textContent = purMode(t);
+    $('ls-power').classList.toggle('on', on);
+    $('pur-read').innerHTML = [pm != null ? `<div><b>${pm}</b><span>PM2.5 ${esc(r.pm25.unit || 'µg/m³')}</span></div>` : '',
+      iai != null ? `<div><b>${iai}</b><span>Allergen index · ${iaiLevel(iai)}</span></div>` : ''].join('');
+    if ($('pur-modes')) $('pur-modes').innerHTML = (t.attributes.preset_modes || []).map((m) =>
+      `<button class="${on && t.attributes.preset_mode === m ? 'on' : ''}" data-preset="${esc(m)}">${esc(PRESET_LABEL[m] || m)}</button>`).join('');
   }
 
   // Taps show their result straight away; Home Assistant can take a second or two to report the new
@@ -535,6 +554,7 @@
     const t = tileByEntity(entity);
     if (!t) return;
     if (t.entity.startsWith('cover.')) return openBlinds(t);
+    if (t.kind === 'purifier') return openPurifier(t);
     sheetEntity = entity;
     const caps = lightCaps(t), a = t.attributes;
     const bri = brightnessPct(t) ?? 100;
@@ -644,6 +664,7 @@
       return;
     }
     if (!t || !$('ls-state')) return;
+    if (t.kind === 'purifier') return purifierHead(t);
     const on = t.state === 'on', pct = brightnessPct(t);
     $('ls-state').textContent = t.state === 'unavailable' ? 'Unavailable' : on ? `On${pct != null ? ' · ' + pct + '%' : ''}` : 'Off';
     $('ls-power').classList.toggle('on', on);
@@ -676,6 +697,12 @@
       for (const x of $('ls-card').querySelectorAll('.bl-range')) { x.value = v; $('bl-v-' + x.dataset.bl).textContent = v + '%'; }
       return act(sheetEntity, go.dataset.blGo, null, go);
     }
+    const pm = ev.target.closest('[data-preset]');
+    if (pm) {
+      for (const b of $('ls-card').querySelectorAll('[data-preset]')) b.classList.toggle('on', b === pm);
+      return act(sheetEntity, 'preset', pm.dataset.preset, pm);
+    }
+    if (ev.target.closest('#ls-power') && tileByEntity(sheetEntity)?.kind === 'purifier') return act(sheetEntity, 'toggle', null, null);
     if (ev.target.closest('#ls-power')) {
       const t = tileByEntity(sheetEntity);
       return sendLight(t && t.state === 'on' ? { on: false } : { on: true });
@@ -711,11 +738,7 @@
       const target = Number(t.attributes.temperature || 20) + Number(step);
       return act(entity, 'set_temperature', target, tile);
     }
-    if (kind === 'purifier') {
-      const m = ev.target.closest('[data-preset]');
-      if (m) return act(entity, 'preset', m.dataset.preset, m);
-      return act(entity, 'toggle', null, tile);
-    }
+    if (kind === 'purifier') return act(entity, 'toggle', null, tile);
     if (kind === 'appliance') {
       if (ev.target.closest('[data-wash-pick]')) { washPick = washPick === entity ? null : entity; return renderHome(lastHome); }
       const w = ev.target.closest('[data-wash], [data-wash-h]');
