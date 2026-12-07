@@ -668,3 +668,7 @@ html.modal-open, html.modal-open body { position: fixed; inset: 0; width: 100%; 
 #music-browse, #music-browse .mb-results { overscroll-behavior: contain; }
 #music-browse .mb-shelf { overscroll-behavior-x: contain; overscroll-behavior-y: auto; }
 #music-browse .mb-card { max-height: calc(100% - 5vh - 12px); }
+/* KEF inputs as outlined pills */
+.sources button { background: transparent; box-shadow: inset 0 0 0 1.5px rgba(239, 232, 220, .16); }
+.sources button.active { box-shadow: none; }
+.s-alerts .alert.rain { color: #7fa6c9; }

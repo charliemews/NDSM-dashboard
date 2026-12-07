@@ -135,7 +135,7 @@ The older approach, a ▶ button that runs an iPad Shortcut (`musicShortcuts`), 
 | `ferry.timingPointCodes` | OVapi stop code(s) of the ferry stop. Leave empty for the NDSM pier (`30009902`). |
 | `screensaver.idleMinutes` | Screensaver after this many minutes without a touch. `0` turns it off. Default 10. |
 | `music` | Speakers, in display order (main speaker first). Each has `entity`, `name` and `icon`. Use the **Music Assistant** entity, so the dashboard shows and controls what Music Assistant plays. For the KEF, add `"sourceEntity"` with the **KEF Connector** entity: the input picker (Wi-Fi, Aux/Record player…) uses that one. Add `"secondary": true` to show a speaker as a slim volume row unless it's playing. |
-| *(Browse)* | Uses the Music Assistant speakers in `music`. "Recently played" lists what you started from the dashboard (kept in `recent.json` next to `config.json`); below it are your Music Assistant playlists. The speakers you pick are remembered on the iPad. |
+| *(Browse)* | Uses the Music Assistant speakers in `music`. "Recently played" lists what you started from the dashboard (kept in `recent.json` next to `config.json`). "Favourites" shows what you've hearted in Music Assistant (playlists, albums, artists, radio, songs). Below them are your Music Assistant playlists. The speakers you pick are remembered on the iPad. |
 | `musicAssistant` | Optional. `{ "url": "http://<pi-ip>:8095", "token": "…" }`. With a token (Music Assistant → Settings → Profile → Long-lived access tokens), Browse also shows your Apple Music recently played, stations (Stations for You, artist stations) and your own Apple Music playlists. Restart the app after changing it. |
 | `musicStart` | Start-music buttons (Music Assistant): `{ "name": "Dinner", "media": "playlist name", "players": ["media_player.<kef>", "media_player.<bathroom>"], "volume": 0.3, "icon": "play" }`. The first player leads; the others join it. `media` is a playlist name as Music Assistant shows it (or a URI); leave it out to resume what was playing. Optional: `"type"` (`playlist`, `album`, `artist`, `track` or `radio`; default `playlist`) and `"radio": true` to keep playing similar music afterwards. |
 | `musicShortcuts` | Older alternative: buttons that run an iPad Shortcut, `{ "name": "button text", "shortcut": "exact Shortcut name", "icon": "play" }`. iPadOS asks for permission each time. |
@@ -198,6 +198,7 @@ The `icon` of a tile, speaker or music button is the name of a line icon:
 **Screensaver.**
 - **When:** after `idleMinutes` without a touch, day or night, the screen shows a large clock, temperature, rain, the next boats and any alerts.
 - **Now playing:** while music plays, the song, artist and speakers, with a small dimmed cover. Paused music isn't shown.
+- **Rain warning:** when rain is due within 30 minutes, an umbrella line counts down to it ("Rain in 12 min · 18:20").
 - **One look:** the same dim screen day and night (older `nightStart`, `nightEnd` and `nightIdleMinutes` settings are ignored).
 - **Built to stay dark:** pure black, dim warm text, no filled shapes (ferry lines and alerts are coloured text only), and it fades in.
 - **Waking it:** tap anywhere.
@@ -217,7 +218,7 @@ The `icon` of a tile, speaker or music button is the name of a line icon:
 
 When the code changes on GitHub and its `version` goes up, Home Assistant shows **NDSM Dashboard** under Settings → Updates. Tap it → **Update**. Your `config.json` is kept.
 
-On the iPad, the dashboard reloads by itself within 6 hours. To see the change immediately, close the dashboard app (swipe it away in the app switcher) and open it again.
+On the iPad, the dashboard reloads by itself within a minute or so of the update. If search or a popup is open, it waits until you close it.
 
 **Moving from the old local copy** (the `ndsm_dashboard` folder in the `addons` share): first copy your `config.json` out of `addon_configs/local_ndsm_dashboard`. Then uninstall the local add-on, delete the folder from `addons`, install from the repository as in step 3, and put `config.json` into the new `addon_configs/…_ndsm_dashboard` folder. Restart the add-on.
 

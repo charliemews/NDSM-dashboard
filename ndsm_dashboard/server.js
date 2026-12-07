@@ -36,6 +36,15 @@ const TZ = 'Europe/Amsterdam';
 
 // ---------------------------------------------------------------- helpers
 const cache = new Map();
+// Fingerprint of the code the dashboard runs, so open iPads reload themselves after an update.
+const BUILD = (() => {
+  const h = require('crypto').createHash('sha1');
+  const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))
+    .forEach((f) => (f.isDirectory() ? walk(path.join(d, f.name)) : h.update(f.name).update(fs.readFileSync(path.join(d, f.name)))));
+  try { h.update(fs.readFileSync(__filename)); walk(path.join(__dirname, 'public')); } catch {}
+  return h.digest('hex').slice(0, 12);
+})();
+
 async function cached(key, ttlMs, fn) {
   const hit = cache.get(key);
   if (hit && Date.now() - hit.t < ttlMs) return hit.v;
@@ -542,7 +551,16 @@ function remember(item) {
   fs.writeFile(RECENT_PATH, JSON.stringify(recent, null, 2), () => {});
 }
 
-// Empty query: recently played from here, then the Music Assistant library playlists. Else: a search.
+// Your favourites in Music Assistant (the heart in its app): playlists, albums, artists, radio, songs.
+function favourites() {
+  return cached('ma-favourites', 2 * 60e3, async () => {
+    const lists = await Promise.all(['playlist', 'album', 'artist', 'radio', 'track'].map((t) =>
+      maCall('get_library', { media_type: t, favorite: true, limit: 25 }).then((r) => r.items || []).catch(() => [])));
+    return dedupe(lists.flat().map(slimItem)).slice(0, 40);
+  });
+}
+
+// Empty query: recently played, favourites, then stations and playlists. Else: a search.
 async function musicBrowse(q) {
   q = q.trim().slice(0, 100);
   if (!HA_LIVE) {
@@ -550,20 +568,26 @@ async function musicBrowse(q) {
     const tiles = (names, label) => names.map((name, i) => ({ name, uri: `demo://${label}/${i}`, type: 'playlist', sub: '', image: null, ...(label === 'st' ? { label: 'Station' } : {}) }));
     return { sections: q ? [{ title: 'Results', items: demo.filter((d) => d.name.toLowerCase().includes(q.toLowerCase())) }]
       : [{ title: 'Recently played', items: recent, shelf: true },
+        { title: 'Favourites', items: tiles(['Favourite Songs', 'Chill Vibes', 'Full DJ Sets'], 'fav'), shelf: true },
         { title: 'Stations', items: tiles(['Your Station', 'Discovery Station', 'Kehlani & Similar Artists', 'Sampha & Similar Artists', 'Olivia Dean & Similar Artists'], 'st'), shelf: true },
         { title: 'Your playlists', items: tiles(['Chill Vibes', 'Favourite Songs', 'Full DJ Sets', 'Naughties RnB', 'My Shazam Tracks', 'April 2026'], 'pl'), shelf: true }].filter((s) => s.items.length) };
   }
   if (!q) {
     // played from the dashboard first, then Apple Music's own recently played, stations and your playlists
-    const apple = maDirect ? await appleShelves().catch((e) => { console.error('Apple Music shelves:', e.message); return null; }) : null;
+    const [apple, favs] = await Promise.all([
+      maDirect ? appleShelves().catch((e) => { console.error('Apple Music shelves:', e.message); return null; }) : null,
+      favourites().catch((e) => { console.error('Favourites:', e.message); return []; }),
+    ]);
+    const favShelf = { title: 'Favourites', items: favs, shelf: true };
     if (apple) {
       const [played, ...rest] = apple;
-      return { sections: [{ title: 'Recently played', items: dedupe([...recent, ...played.items]).slice(0, 20) }, ...rest]
+      return { sections: [{ title: 'Recently played', items: dedupe([...recent, ...played.items]).slice(0, 20) }, favShelf, ...rest]
         .map((s) => ({ ...s, shelf: true })).filter((s) => s.items.length) };
     }
     const lib = await maCall('get_library', { media_type: 'playlist', limit: 24 }).catch(() => ({}));
     return { sections: [
       { title: 'Recently played', items: recent, shelf: true },
+      favShelf,
       { title: 'Your playlists', items: (lib.items || []).map(slimItem), shelf: true },
     ].filter((s) => s.items.length) };
   }
@@ -797,7 +821,8 @@ async function readBody(req) {
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
   try {
-    if (url.pathname === '/api/config') return send(res, 200, { title: config.title, location: config.location, ferry: { lines: config.ferry?.lines || [], walkMinutes: config.ferry?.walkMinutes || 0 }, screensaver: config.screensaver || {}, musicShortcuts: config.musicShortcuts || [], musicStart: musicStart.map((b) => ({ name: b.name, icon: b.icon })), share: sharePublic(), sourceLabels: config.sourceLabels || {} });
+    if (url.pathname === '/api/build') return send(res, 200, { build: BUILD });
+    if (url.pathname === '/api/config') return send(res, 200, { build: BUILD, title: config.title, location: config.location, ferry: { lines: config.ferry?.lines || [], walkMinutes: config.ferry?.walkMinutes || 0 }, screensaver: config.screensaver || {}, musicShortcuts: config.musicShortcuts || [], musicStart: musicStart.map((b) => ({ name: b.name, icon: b.icon })), share: sharePublic(), sourceLabels: config.sourceLabels || {} });
     if (url.pathname === '/api/qr') {
       const item = share[Number(url.searchParams.get('i'))];
       if (!item) return send(res, 404, { error: 'no such QR code' });

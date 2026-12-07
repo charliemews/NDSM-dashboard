@@ -106,7 +106,11 @@
       const kind = peak < 1 ? 'Light rain' : peak < 4 ? 'Rain' : 'Heavy rain';
       text = `${kind} in ~${mins(firstWet)} min (${fmtTime(firstWet.time)})`;
     }
-    rainSummary = { text, wet: Boolean(firstWet) };
+    const peakAll = pts.length ? Math.max(...pts.map((p) => p.mmh)) : 0;
+    rainSummary = { text, wet: Boolean(firstWet),
+      // when rain is coming but not falling yet: the screensaver shows a warning for it
+      startsAt: firstWet && !wetNow ? firstWet.time : null,
+      kind: peakAll < 1 ? 'Light rain' : peakAll < 4 ? 'Rain' : 'Heavy rain' };
     $('rain-summary').textContent = text;
     $('rain-summary').className = 'rain-summary' + (firstWet ? ' wet' : '');
 
@@ -569,8 +573,18 @@
   // since on the dashboard the message already shows in the ferries tile)
   function alertsHTML(withFerry) {
     const out = homeAlerts.map((n) => `<div class="alert">${icon('circle-check')} ${esc(n)} is finished</div>`);
+    const soon = withFerry && rainSoon();
+    if (soon) out.unshift(`<div class="alert rain">${icon('umbrella')} ${soon}</div>`);
     if (withFerry && ferryData && (ferryData.alerts || []).some((a) => a.level === 'warn')) out.push(`<div class="alert warn">${icon('triangle-alert')} Ferry disruption</div>`);
     return out.join('');
+  }
+  // "Rain in 8 min · 18:20" when rain starts within the next 30 minutes (screensaver only)
+  const RAIN_WARN_MIN = 30;
+  function rainSoon() {
+    if (!rainSummary || !rainSummary.startsAt) return null;
+    const mins = Math.round((new Date(rainSummary.startsAt) - Date.now()) / 60e3);
+    if (mins > RAIN_WARN_MIN || mins < -5) return null;
+    return mins <= 0 ? `${rainSummary.kind} starting now` : `${rainSummary.kind} in ${mins} min · ${fmtTime(rainSummary.startsAt)}`;
   }
   function renderAlerts() { $('alerts').innerHTML = alertsHTML(false); renderSaver(); }
 
@@ -956,8 +970,8 @@
     $('s-date').textContent = now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: TZ });
     if (weatherData) {
       const c = weatherData.current, x = wmo(c.weather_code, c.is_day);
-      $('s-info').innerHTML = `${x.icon} ${Math.round(c.temperature_2m)}° · ` +
-        (rainSummary ? `<span class="${rainSummary.wet ? 'rain' : ''}">${esc(rainSummary.text)}</span>` : '');
+      $('s-info').innerHTML = `${x.icon} ${Math.round(c.temperature_2m)}°` +
+        (rainSummary && !rainSoon() ? ` · <span class="${rainSummary.wet ? 'rain' : ''}">${esc(rainSummary.text)}</span>` : '');
     }
     if (ferryData) {
       const nowMs = Date.now(), seen = new Set(), items = [];
@@ -1029,6 +1043,18 @@
     if (document.visibilityState === 'visible') { keepAwake(); loadAll(); }
   });
 
+  // ------------------------------------------------------------ updates
+  // The server sends a fingerprint of its files. When an add-on update changes it, reload,
+  // but not in the middle of a search or an open popup: then wait until it's closed.
+  let updatePending = false;
+  async function checkUpdate() {
+    if (!updatePending) {
+      try { const r = await api('/api/build'); updatePending = Boolean(cfg.build && r.build && r.build !== cfg.build); } catch { return; }
+    }
+    const busy = ['music-browse', 'info-sheet', 'light-sheet', 'share'].some((id) => $(id) && !$(id).hidden);
+    if (updatePending && !busy) location.reload();
+  }
+
   // ------------------------------------------------------------ start
   $('share-btn').innerHTML = icon('qr-code');
   function loadAll() { loadWeather(); loadFerries(); loadHome(); }
@@ -1042,6 +1068,7 @@
     setInterval(loadFerries, 30e3);
     setInterval(loadHome, 10e3);
     setInterval(loadWeather, 5 * 60e3);
-    setInterval(() => location.reload(), 6 * 3600e3); // picks up new versions, clears any leaks
+    setInterval(() => location.reload(), 6 * 3600e3); // clears any leaks
+    setInterval(checkUpdate, 60e3);
   })();
 })();
