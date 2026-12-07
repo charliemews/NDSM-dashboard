@@ -219,13 +219,12 @@
     const delay = (d) => Math.round((new Date(d.expected) - new Date(d.planned)) / 60e3);
     const nextIdx = running.findIndex((d) => new Date(d.expected) - now >= walk * 60e3);
     const cells = tonight.map((d) => {
-      const cls = [d.cancelled ? 'cancel' : '', d === last && sure ? 'last' : '', d === running[nextIdx] ? 'next' : '', new Date(d.expected) - now < walk * 60e3 ? 'gone' : ''].join(' ');
+      const cls = [d.cancelled ? 'cancel' : '', d === last && sure ? 'last' : '', d === running[nextIdx] ? 'next' : ''].join(' ');
       return `<span class="tt ${cls}">${fmtTime(d.expected)}${delay(d) >= 1 && !d.cancelled ? `<small>+${delay(d)}</small>` : ''}${d === last && sure ? '<em>last boat</em>' : ''}</span>`;
     }).join('');
-    // just the timetable; the last boat is marked in it. Until GVB publishes that far, a quiet note says so.
-    const note = last && !sure ? '<div class="tt-note">More boats appear here later. GVB publishes a few hours ahead.</div>' : '';
+    // just the timetable: the last boat is marked once it's certain, the next one you can make is outlined
     return `<div class="is-head"><div class="is-title"><span class="line-badge ${esc(line)}">${esc(line)}</span>${esc(dest)}</div></div>
-      ${cells ? `<div class="tt-grid">${cells}</div>${note}` : '<div class="empty">No more boats in the feed tonight.</div>'}`;
+      ${cells ? `<div class="tt-grid">${cells}</div>` : '<div class="empty">No more boats in the feed tonight.</div>'}`;
   }
   $('ferries').addEventListener('click', (e) => {
     const c = e.target.closest('.line-card'); if (!c || !ferryData) return;

@@ -544,7 +544,6 @@ button.line-card:active { transform: scale(.98); }
 .tt-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
 .tt { background: var(--panel-2); border: 1px solid var(--edge); border-radius: 12px; padding: 10px 4px; text-align: center; font-size: 18px; font-variant-numeric: tabular-nums; }
 .tt small { color: var(--ochre); font-size: 12px; font-weight: 600; margin-left: 3px; }
-.tt.gone { opacity: .4; }
 .tt.next { box-shadow: inset 0 0 0 2px var(--emerald); }
 .tt.last { background: var(--rust-soft); color: var(--rust-light); font-weight: 700; box-shadow: inset 0 0 0 2px var(--rust); }
 .tt.cancel { text-decoration: line-through; color: var(--red); }
@@ -649,7 +648,6 @@ html.modal-open, html.modal-open body { position: fixed; inset: 0; width: 100%; 
 .wash-h small { font-size: 11px; font-weight: 600; color: var(--muted); }
 /* ferry timetable: last boat marked in the grid, note when GVB hasn't published that far */
 .tt em { display: block; font-style: normal; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; margin-top: 2px; }
-.tt-note { color: var(--muted); font-size: 14px; margin-top: 14px; }
 #info-card .tt-grid { margin-top: 16px; }
 .hour .p.low { color: var(--muted); opacity: .7; }
 .tt { display: flex; flex-wrap: wrap; justify-content: center; align-content: center; align-items: baseline; column-gap: 3px; }
