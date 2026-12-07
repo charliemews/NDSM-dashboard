@@ -304,14 +304,14 @@
   };
   function tickWash() {
     for (const el of document.querySelectorAll('.cd[data-end]')) el.textContent = fmtLeft(Number(el.dataset.end) - Date.now());
-    for (const el of document.querySelectorAll('.wash-prog i')) {
+    for (const el of document.querySelectorAll('.wash-prog i[data-end]')) {
       const end = Number(el.dataset.end), total = Number(el.dataset.total);
       el.style.width = Math.min(100, Math.max(0, (1 - (end - Date.now()) / total) * 100)) + '%';
     }
   }
   setInterval(tickWash, 1000);
   function finishKey(t) {
-    if ((t.doneStates || ['end']).includes(t.state)) return 'end';
+    if ((t.doneStates || ['end']).includes(t.state) || (t.failStates || []).includes(t.state)) return 'end';
     const idle = (t.idleStates || ['power_off', 'off']).includes(t.state);
     const at = t.finished && Date.parse(t.finished.at);
     return idle && at && Date.now() - at < 8 * 3600e3 ? t.finished.at : null;
@@ -341,13 +341,18 @@
         pickHTML = `<div class="wash-pick">${hours.map((h) => `<button class="wash-h" data-wash-h="${h}" data-e="${e}">${fmtTime(Date.now() + h * 3600e3)}<small>in ${h} h</small></button>`).join('')}</div>`;
       }
     }
-    if (done) { label = dismissed[t.entity] ? `Finished${when}` : `Finished${when} · tap to clear`; cls = dismissed[t.entity] ? '' : ' done'; }
+    const failed = (t.failStates || []).includes(t.state);
+    if (done) { const word = failed ? 'Failed' : 'Finished'; label = dismissed[t.entity] ? `${word}${when}` : `${word}${when} · tap to clear`; cls = dismissed[t.entity] ? '' : ' done'; }
     else if (t.state === 'reserved') label = 'Starts later' + (c && c.readyAt ? ` · ready ${fmtTime(Date.parse(c.readyAt))}` : '');
     else if (idle) label = hint || 'Off';
     let live = '', running = null;
     if (!done && !idle && t.state !== 'reserved') {
       cls = ' on';
-      label = pretty(t.state);
+      label = (t.stateLabels || {})[t.state] || pretty(t.state);
+      // a 3D printer: percent done and layer x of y
+      const pct = Number.isFinite(t.progress) ? Math.round(t.progress) : null;
+      if (pct != null) label += ` · ${pct}%`;
+      if (t.layers && t.layers.every(Number.isFinite) && t.layers[1] > 0) label += ` · layer ${t.layers[0]} of ${t.layers[1]}`;
       // live countdown to the finish time (LG reports it as a timestamp), ticking every second
       const end = washEnd(t, left);
       running = { name: t.name, state: label, end };
@@ -356,6 +361,7 @@
         live = ` · <span class="cd" data-end="${end}"></span> · ready ${fmtTime(end)}` +
           (total ? `<div class="wash-prog"><i data-end="${end}" data-total="${total * 60e3}"></i></div>` : '');
       }
+      if (Number.isFinite(t.progress)) live += `<div class="wash-prog"><i style="width:${Math.min(100, Math.max(0, t.progress))}%"></i></div>`;
     }
     const tag = ctlHTML ? 'div' : 'button'; // controls are buttons, so the tile itself can't be one
     return { html: `<${tag} class="tile wide-row${cls}${ctlHTML ? ' has-ctl' : ''}" ${base}${tag === 'div' ? ' role="button"' : ''}><div class="ic">${itemIcon(t)}</div>

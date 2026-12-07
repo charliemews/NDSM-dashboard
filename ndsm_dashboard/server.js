@@ -265,7 +265,7 @@ const allowed = new Set([...tiles.filter((t) => t.kind !== 'appliance').flatMap(
 const ctl = (t) => (t.kind === 'appliance' && t.controls && typeof t.controls === 'object' ? t.controls : null);
 // purifier tiles: { "sensors": { "pm25": "sensor.…", "allergen": "sensor.…" } } shown alongside the fan
 const readings = (t) => (t.kind === 'purifier' && t.sensors && typeof t.sensors === 'object' ? t.sensors : null);
-const readable = new Set([...tiles.flatMap((t) => [...members(t), t.remainingEntity, t.totalEntity, t.doneEvent,
+const readable = new Set([...tiles.flatMap((t) => [...members(t), t.remainingEntity, t.totalEntity, t.doneEvent, t.progressEntity, ...(t.layerEntities || []),
   ...Object.values(ctl(t) || {}), ...Object.values(readings(t) || {})].filter((e) => typeof e === 'string')), ...musicEntities, ...indoorEntities()]);
 const demoStart = Date.now();
 const demoWasher = {}; // demo: entity -> 'pause' | 'reserved' after Pause / Ready by
@@ -408,6 +408,9 @@ async function homeState() {
         delay: ctl(t).delayedEnd ? { max: states[ctl(t).delayedEnd]?.attributes?.max ?? 19 } : null,
       } } : {}),
       total: t.totalEntity ? { state: states[t.totalEntity]?.state, unit: states[t.totalEntity]?.attributes?.unit_of_measurement } : undefined,
+      // a 3D printer: percent done and layer x of y
+      progress: t.progressEntity ? Number.parseFloat(states[t.progressEntity]?.state) : undefined,
+      layers: Array.isArray(t.layerEntities) ? t.layerEntities.map((e) => Number.parseInt(states[e]?.state, 10)) : undefined,
       remaining: t.remainingEntity ? { state: states[t.remainingEntity]?.state, unit: states[t.remainingEntity]?.attributes?.unit_of_measurement } : undefined,
     })),
   };
