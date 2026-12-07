@@ -74,16 +74,16 @@
       $('w-temp').textContent = Math.round(c.temperature_2m) + '°';
       $('w-desc').textContent = `${now.text}, feels ${Math.round(c.apparent_temperature)}°`;
       $('w-details').innerHTML =
-        `${windArrow(c.wind_direction_10m)}<b>${Math.round(c.wind_speed_10m)}</b> km/h · gusts <b>${Math.round(c.wind_gusts_10m)}</b> · today <b>${Math.round(w.today.min)}–${Math.round(w.today.max)}°</b><br>` +
+        `${windArrow(c.wind_direction_10m)}<b>${Math.round(c.wind_speed_10m)}</b> km/h · today <b>${Math.round(w.today.min)}–${Math.round(w.today.max)}°</b><br>` +
         `<span class="sun"><span class="sun-t">${icon('sunrise')}<b>${fmtTime(w.today.sunrise)}</b></span><span class="sun-t">${icon('sunset')}<b>${fmtTime(w.today.sunset)}</b></span></span>`;
       weatherData = w;
       renderRain(w.rain);
-      // chance of rain per hour; the row is left out when none of the hours reaches 20%
-      const hours = w.hourly.slice(1, 7), showPop = hours.some((h) => h.pop >= 20);
+      // chance of rain for every hour; under 20% it's dimmed
+      const hours = w.hourly.slice(1, 7);
       $('hourly').innerHTML = hours.map((h) => {
         const x = wmo(h.code, h.isDay);
         return `<div class="hour"><div class="muted">${fmtTime(h.time).slice(0, 2)}h</div><div class="ic">${x.icon}</div>
-          <div class="t">${Math.round(h.temp)}°</div>${showPop ? `<div class="p${h.pop >= 20 ? '' : ' low'}">${h.pop ?? 0}%</div>` : ''}</div>`;
+          <div class="t">${Math.round(h.temp)}°</div><div class="p${h.pop >= 20 ? '' : ' low'}">${h.pop == null ? '–' : h.pop + '%'}</div></div>`;
       }).join('');
       setError('Weather', w.mock ? 'mock data' : null);
     } catch (e) { setError('Weather', e.message); }
@@ -242,7 +242,7 @@
       return `<div class="wk-row">
         <div class="wk-day">${name}</div>
         <div class="wk-ic">${x.icon}</div>
-        <div class="wk-txt">${esc(x.text)}<span>${d.pop >= 10 ? `<i class="wk-rain">${d.pop}%${d.rain >= 0.1 ? ` · ${d.rain.toFixed(1)} mm` : ''}</i> · ` : ''}<b class="wk-wind">${windArrow(d.windDir)}${Math.round(d.wind)} km/h${d.gusts >= 50 ? `, gusts ${Math.round(d.gusts)}` : ''}</b></span></div>
+        <div class="wk-txt">${esc(x.text)}<span>${d.pop >= 10 ? `<i class="wk-rain">${d.pop}%${d.rain >= 0.1 ? ` · ${d.rain.toFixed(1)} mm` : ''}</i> · ` : ''}<b class="wk-wind">${windArrow(d.windDir)}${Math.round(d.wind)} km/h</b></span></div>
         <div class="wk-t lo">${Math.round(d.min)}°</div>
         <div class="wk-bar"><i style="left:${left}%;width:${Math.max(width, 4)}%"></i></div>
         <div class="wk-t">${Math.round(d.max)}°</div>
