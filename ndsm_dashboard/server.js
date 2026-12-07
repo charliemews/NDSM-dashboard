@@ -264,7 +264,7 @@ const printerIds = (p) => ({
   nozzle: `sensor.${p}_nozzle_temperature`, nozzleTarget: `sensor.${p}_nozzle_target_temperature`,
   bed: `sensor.${p}_bed_temperature`, bedTarget: `sensor.${p}_bed_target_temperature`, chamber: `sensor.${p}_chamber_temperature`,
   task: `sensor.${p}_task_name`, light: `light.${p}_chamber_light`, hms: `binary_sensor.${p}_hms_errors`, error: `binary_sensor.${p}_print_error`,
-  humidity: `sensor.${p}_ams_humidity`, cover: `image.${p}_cover_image`, external: `sensor.${p}_external_spool_external_spool`,
+  humidity: `sensor.${p}_ams_humidity`, cover: `image.${p}_cover_image`, camera: `camera.${p}_camera`, external: `sensor.${p}_external_spool_external_spool`,
   trays: [1, 2, 3, 4].map((i) => `sensor.${p}_ams_tray_${i}`),
 });
 const printerEntities = (t) => (typeof t.printer === 'string' && /^[a-z0-9_]+$/.test(t.printer) ? Object.values(printerIds(t.printer)).flat() : []);
@@ -524,6 +524,7 @@ function printerState(t, states) {
   if (pic) artPaths.set(t.entity + '#cover', pic);
   return {
     nozzle: [num(E.nozzle), num(E.nozzleTarget)], bed: [num(E.bed), num(E.bedTarget)], chamber: num(E.chamber),
+    camera: Boolean(st(E.camera)) && st(E.camera) !== 'unavailable',
     task: st(E.task), light: st(E.light), lightEntity: E.light, humidity: num(E.humidity),
     trays, external: external && !external.empty ? external : null, errors: [...new Set(errors)], low,
     cover: pic ? `/api/art?entity=${encodeURIComponent(t.entity + '#cover')}&v=${encodeURIComponent(st(E.cover) || '')}` : null,
@@ -953,6 +954,17 @@ async function albumArt(entity, res) {
   res.end(Buffer.from(await r.arrayBuffer()));
 }
 
+// A still from a 3D printer's camera (Home Assistant's camera proxy), for the printer window's live view.
+async function printerCamera(entity, res) {
+  const t = tiles.find((x) => x.entity === entity && printerEntities(x).length);
+  if (!HA_LIVE || !t) return send(res, 404, { error: 'no camera' });
+  const r = await fetch(ha.url.replace(/\/$/, '') + '/api/camera_proxy/' + printerIds(t.printer).camera,
+    { headers: { Authorization: `Bearer ${ha.token}` }, signal: AbortSignal.timeout(10000) }).catch(() => ({ ok: false }));
+  if (!r.ok) return send(res, 502, { error: 'camera not answering' });
+  res.writeHead(200, { 'Content-Type': r.headers.get('content-type') || 'image/jpeg', 'Cache-Control': 'no-store' });
+  res.end(Buffer.from(await r.arrayBuffer()));
+}
+
 // ---------------------------------------------------------------- mock data (MOCK=1)
 function mockFerries() {
   const now = Date.now();
@@ -1069,6 +1081,7 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === '/api/ferries') return send(res, 200, await ferries());
     if (url.pathname === '/api/weather') return send(res, 200, await weather());
     if (url.pathname === '/api/art') return albumArt(url.searchParams.get('entity'), res);
+    if (url.pathname === '/api/printer/camera') return printerCamera(url.searchParams.get('entity'), res);
     if (url.pathname === '/api/home' && req.method === 'GET') return send(res, 200, await homeState());
     if (url.pathname === '/api/music/browse' && req.method === 'GET') return send(res, 200, await musicBrowse(url.searchParams.get('q') || ''));
     if (url.pathname === '/api/music/play' && req.method === 'POST') {

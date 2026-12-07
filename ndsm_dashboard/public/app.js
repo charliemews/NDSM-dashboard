@@ -425,9 +425,21 @@
     $('ls-card').innerHTML = `
       <div class="ls-head"><div><div class="ls-name">${esc(t.name)}</div><div class="ls-state" id="ls-state"></div></div>
         <button class="ls-power" id="pr-light" aria-label="Chamber light">${icon('lightbulb')}</button></div>
-      <div id="pr-body"></div>`;
+      <div class="pr-cols"><div class="pr-cam" id="pr-cam-box"${t.printer.camera ? '' : ' hidden'}><img id="pr-cam" alt="Printer camera"><span id="pr-cam-note">Connecting to the camera…</span></div>
+      <div id="pr-body"></div></div>`;
+    $('ls-card').classList.toggle('pr-wide', Boolean(t.printer.camera));
     updateSheetHead();
     $('light-sheet').hidden = false;
+    if (t.printer.camera) camLoop(t.entity);
+  }
+  // live view: a new still as soon as the last one has loaded (about one a second), only while the window is open
+  function camLoop(entity) {
+    const img = $('pr-cam');
+    if (!img || sheetEntity !== entity || $('light-sheet').hidden) return;
+    const next = () => setTimeout(() => camLoop(entity), 400);
+    img.onload = () => { $('pr-cam-note').hidden = true; next(); };
+    img.onerror = () => { $('pr-cam-note').hidden = false; $('pr-cam-note').textContent = 'Camera not answering'; setTimeout(() => camLoop(entity), 3000); };
+    img.src = '/api/printer/camera?entity=' + encodeURIComponent(entity) + '&t=' + Date.now();
   }
   const minsLeft = (end) => {
     const m = Math.max(0, Math.ceil((end - Date.now()) / 60e3));
@@ -712,7 +724,7 @@
 
   // the Home heading's fade shows only while tiles are scrolled under it
   $('home-panel').addEventListener('scroll', (e) => e.currentTarget.classList.toggle('scrolled', e.currentTarget.scrollTop > 2), { passive: true });
-  function closeSheet() { sheetEntity = null; $('light-sheet').hidden = true; $('ls-card').classList.remove('pr-card'); }
+  function closeSheet() { sheetEntity = null; $('light-sheet').hidden = true; $('ls-card').classList.remove('pr-card', 'pr-wide'); }
 
   // ------------------------------------------------------------ blinds: press and hold for a position
   // One slider for a single blind. A group gets a slider for all of them and one per blind.
