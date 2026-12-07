@@ -423,13 +423,14 @@
     }
   });
 
-  // ------------------------------------------------------------ header alerts (washer, ferry disruption)
-  function alertsHTML() {
+  // ------------------------------------------------------------ alerts (washer; ferry disruption on the screensaver only,
+  // since on the dashboard the message already shows in the ferries tile)
+  function alertsHTML(withFerry) {
     const out = homeAlerts.map((n) => `<div class="alert">${icon('circle-check')} ${esc(n)} is finished</div>`);
-    if (ferryData && (ferryData.alerts || []).some((a) => a.level === 'warn')) out.push(`<div class="alert warn">${icon('triangle-alert')} Ferry disruption</div>`);
+    if (withFerry && ferryData && (ferryData.alerts || []).some((a) => a.level === 'warn')) out.push(`<div class="alert warn">${icon('triangle-alert')} Ferry disruption</div>`);
     return out.join('');
   }
-  function renderAlerts() { $('alerts').innerHTML = alertsHTML(); renderSaver(); }
+  function renderAlerts() { $('alerts').innerHTML = alertsHTML(false); renderSaver(); }
 
   // ------------------------------------------------------------ music (HomePods, KEF via Home Assistant)
   let dragging = false;
@@ -663,7 +664,7 @@
       }
       $('s-ferries').innerHTML = items.join('');
     }
-    $('s-alerts').innerHTML = alertsHTML();
+    $('s-alerts').innerHTML = alertsHTML(true);
   }
   // nudge the content around a little every minute so nothing sits in one place all night
   setInterval(() => {
