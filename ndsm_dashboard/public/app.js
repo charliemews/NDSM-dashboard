@@ -420,6 +420,34 @@
       `<button class="${on && t.attributes.preset_mode === m ? 'on' : ''}" data-preset="${esc(m)}">${esc(PRESET_LABEL[m] || m)}</button>`).join('');
   }
 
+  // ------------------------------------------------------------ TV / projector window (press and hold its tile)
+  // Volume, inputs and a power button (off only: the Freestyle can't be switched on over the network).
+  function openMedia(t) {
+    sheetEntity = t.entity;
+    const vol = Math.round((t.attributes.volume_level ?? 0) * 100), srcs = t.attributes.source_list || [];
+    $('ls-card').innerHTML = `
+      <div class="ls-head"><div><div class="ls-name">${esc(t.name)}</div><div class="ls-state" id="ls-state"></div></div>
+        <button class="ls-power on" id="md-power" aria-label="Turn off">${icon('power')}</button></div>
+      <div class="ls-label">Volume <span id="md-vol-v">${vol}</span></div>
+      <input type="range" class="ls-range ls-bri" id="md-vol" min="0" max="100" value="${vol}">
+      ${srcs.length > 1 ? `<div class="ls-label">Input</div><div class="ls-effects" id="md-src">${srcs.map((x) =>
+        `<button data-md-src="${esc(x)}" class="${x === t.attributes.source ? 'on' : ''}">${esc(srcLabel(x))}</button>`).join('')}</div>` : ''}`;
+    updateSheetHead();
+    $('light-sheet').hidden = false;
+  }
+  function mediaHead(t) {
+    const st = t.state, src = t.attributes.source;
+    $('ls-state').textContent = st === 'playing' ? 'Playing' : st === 'paused' ? 'Paused' : ['off', 'standby'].includes(st) ? 'Off' : st === 'unavailable' ? 'Unavailable' : 'On';
+    if ($('md-src')) for (const b of $('md-src').querySelectorAll('[data-md-src]')) b.classList.toggle('on', b.dataset.mdSrc === src);
+  }
+  $('light-sheet').addEventListener('input', (ev) => { if (ev.target.id === 'md-vol') $('md-vol-v').textContent = ev.target.value; });
+  $('light-sheet').addEventListener('change', (ev) => { if (ev.target.id === 'md-vol') act(sheetEntity, 'volume', Number(ev.target.value) / 100, null); });
+  $('light-sheet').addEventListener('click', (ev) => {
+    const b = ev.target.closest('[data-md-src]');
+    if (b) { for (const x of $('md-src').querySelectorAll('[data-md-src]')) x.classList.toggle('on', x === b); return act(sheetEntity, 'source', b.dataset.mdSrc, b); }
+    if (ev.target.closest('#md-power')) { const e = sheetEntity; closeSheet(); return act(e, 'toggle', null, null); }
+  });
+
   // ------------------------------------------------------------ 3D printer window (press and hold the tile)
   // The print and its preview, temperatures, the AMS spools and any problem. The chamber light is the button.
   function openPrinter(t) {
@@ -581,6 +609,13 @@
       if (t.count && t.count.on < t.count.live && (st === 'on' || st === 'open')) label += ` · ${t.count.on} of ${t.count.live}`;
       if (kind === 'lock') { on = st === 'unlocked'; label = armed[t.entity] ? 'Tap again to unlock' : st[0].toUpperCase() + st.slice(1); }
       if (kind === 'sensor') label = `${st}${t.attributes.unit_of_measurement || t.unit || ''}`;
+      // a TV or projector: Off, On (with its input), Playing or Paused; tap turns it off, press and hold for volume and inputs
+      if (kind === 'media_player') {
+        on = !['off', 'standby', 'unavailable'].includes(st);
+        const src = t.attributes.source ? ' · ' + srcLabel(t.attributes.source) : '';
+        label = st === 'playing' ? 'Playing' + src : st === 'paused' ? 'Paused' + src : on ? 'On' + src : st === 'unavailable' ? 'Unavailable' : 'Off';
+        if (on) adjustable = ' adjustable';
+      }
       return `<button class="tile${on ? ' on' : ''}${adjustable}${armed[t.entity] ? ' armed' : ''}${unavailable}" ${base}>
         <div class="ic">${itemIcon(t)}</div><div><div class="nm">${esc(t.name)}</div><div class="st">${esc(label)}</div></div></button>`;
     };
@@ -707,6 +742,7 @@
     if (t.entity.startsWith('cover.')) return openBlinds(t);
     if (t.kind === 'purifier') return openPurifier(t);
     if (t.printer) return openPrinter(t);
+    if (tileKind(t) === 'media_player') return openMedia(t);
     sheetEntity = entity;
     const caps = lightCaps(t), a = t.attributes;
     const bri = brightnessPct(t) ?? 100;
@@ -820,6 +856,7 @@
     if (!t || !$('ls-state')) return;
     if (t.kind === 'purifier') return purifierHead(t);
     if (t.printer) return printerHead(t);
+    if (tileKind(t) === 'media_player') return mediaHead(t);
     const on = t.state === 'on', pct = brightnessPct(t);
     $('ls-state').textContent = t.state === 'unavailable' ? 'Unavailable' : on ? `On${pct != null ? ' · ' + pct + '%' : ''}` : 'Off';
     $('ls-power').classList.toggle('on', on);
@@ -913,6 +950,7 @@
     if (kind === 'toggle') return act(entity, 'toggle', null, tile);
     if (kind === 'scene') return act(entity, 'activate', null, tile);
     if (kind === 'cover') return act(entity, t.state === 'open' ? 'close' : 'open', null, tile);
+    if (kind === 'media_player') return ['off', 'standby', 'unavailable'].includes(t.state) ? undefined : act(entity, 'toggle', null, tile); // it can't be switched on from here
     if (kind === 'lock') {
       if (t.state !== 'locked') return act(entity, 'lock', null, tile);
       // unlocking needs a second tap within 3 s
