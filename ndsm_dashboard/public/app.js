@@ -471,7 +471,7 @@
     const inGroup = new Set(members.map((m) => m.entity));
     const chips = musicData.map((m) => {
       const on = inGroup.has(m.entity), lead = m.entity === p.entity;
-      return `<button class="np-chip${on ? ' on' : ''}${lead ? ' lead' : ''}" ${lead || opt.starting ? 'disabled' : ''} data-group="${on ? 'leave' : 'join'}" data-lead="${esc(p.entity)}" data-e="${esc(m.entity)}">${on ? icon('speaker') : '+'} ${esc(m.name)}</button>`;
+      return `<button class="np-chip${on ? ' on' : ''}${lead ? ' lead' : ''}" ${opt.starting ? 'disabled' : ''} data-group="${on ? 'leave' : 'join'}" data-lead="${esc(p.entity)}" data-e="${esc(m.entity)}">${on ? icon('speaker') : '+'} ${esc(m.name)}</button>`;
     }).join('');
     const progress = !opt.starting && p.duration ? `<div class="np-prog"><div class="np-bar" data-dur="${p.duration}" data-pos="${p.position ?? 0}" data-at="${esc(p.positionAt || '')}" data-playing="${p.state === 'playing' ? 1 : 0}"><i style="width:${(barPos(p.duration, p.position ?? 0, Date.parse(p.positionAt || ''), p.state === 'playing') / p.duration) * 100}%"></i></div>
         <div class="np-times"><span class="np-el"></span><span>${fmtDur(p.duration)}</span></div></div>` : '';
