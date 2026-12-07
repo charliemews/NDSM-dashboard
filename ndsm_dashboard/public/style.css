@@ -845,3 +845,12 @@ html.modal-open, html.modal-open body { position: fixed; inset: 0; width: 100%; 
 .sc-dis { opacity: .3; pointer-events: none; filter: grayscale(.6); }
 .ls-range.sc-dis::-webkit-slider-thumb { visibility: hidden; }
 .room-all:disabled { opacity: .4; }
+
+/* Home heading (temperature, switch guide, Wi-Fi QR) stays put while the tiles scroll under it.
+   It reaches up over the panel's top padding so nothing shows above it (sticky offsets count from inside
+   the padding, hence the negative top), and a soft fade hides the cut. */
+#home-panel h2 { position: sticky; top: -18px; z-index: 5; background: var(--panel); margin-top: -18px; padding-top: 18px; padding-bottom: 12px; margin-bottom: 0; }
+#home-panel h2::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 14px; background: linear-gradient(var(--panel), transparent); pointer-events: none; }
+@media (orientation: landscape) and (min-width: 1280px) and (min-height: 940px) {
+  #home-panel h2 { top: -20px; margin-top: -20px; padding-top: 20px; }
+}
