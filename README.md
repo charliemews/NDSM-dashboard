@@ -56,22 +56,20 @@ Add these under **Settings → Devices & services → Add integration**. Most ar
 - The washer's **current status** and **remaining time** sensors (`sensor.…`)
 - The **Hue plug** on the iPad charger (`light.…` or `switch.…`)
 
-## 3. Install the add-on (HA + Pi files)
+## 3. Install the add-on (HA)
 
-The repository is private, so Home Assistant can't download it by URL. You copy it onto the Pi instead:
-
-- [ ] In HA: Settings → Add-ons → Add-on Store → install **Samba share**. In its Configuration tab, set a username and password, then Start it.
-- [ ] On your Mac, in Finder: Go → Connect to Server → `smb://<pi-ip>` and log in with those details.
-- [ ] Download this repository from GitHub (Code → Download ZIP) and unzip it. Copy the **`ndsm_dashboard`** folder into the Pi's **`addons`** share.
-- [ ] In HA: Add-on Store → ⋮ (top right) → **Check for updates**. **NDSM Dashboard** appears under *Local add-ons*.
+- [ ] In HA: Settings → **Apps** (Add-ons in older versions) → store → ⋮ (top right) → **Repositories** → add `https://github.com/charliemews/NDSM-dashboard` → Close.
+- [ ] Reload the store (⋮ → **Check for updates**). **NDSM Dashboard** appears in its own section.
 - [ ] Open it → **Install** (the first build on a Pi takes a few minutes) → turn on **Start on boot** → **Start**.
 - [ ] Check the **Log** tab. It should say `Dashboard on http://localhost:8080 … home: Home Assistant`.
 
 No Home Assistant token is needed, because the add-on uses Home Assistant's own API access.
 
+To edit `config.json` in the next step you need access to the Pi's files. Install **Samba share** (set a username and password in its Configuration tab, then connect from Finder: Go → Connect to Server → `smb://<pi-ip>`), or the **Studio Code Server** app to edit in the browser.
+
 ## 4. Fill in `config.json` (Pi files)
 
-On first start, the add-on creates `config.json` in the **`addon_configs`** Samba share, in the folder **`local_ndsm_dashboard`**.
+On first start, the add-on creates `config.json` in the **`addon_configs`** folder, in a folder whose name ends in **`_ndsm_dashboard`** (for example `a1b2c3d4_ndsm_dashboard`).
 
 - [ ] Open it in a text editor (TextEdit: Format → Make Plain Text), fill it in using the [config reference](#config-reference) below, and save.
 - [ ] Restart the add-on (add-on page → **Restart**) after every change.
@@ -210,10 +208,11 @@ The `icon` of a tile, speaker or music button is the name of a line icon:
 
 # Updating
 
-When the code changes on GitHub:
-1. Download the repository again and copy the `ndsm_dashboard` folder over the old one in the `addons` share. This doesn't touch your `config.json`, which lives in `addon_configs`.
-2. In HA, open the add-on → **Rebuild**. If you don't see Rebuild, first increase `version` in `ndsm_dashboard/config.yaml` (e.g. `1.0.0` → `1.0.1`), then Add-on Store → ⋮ → Check for updates → **Update**.
-3. On the iPad, the dashboard reloads by itself within 6 hours. To see the change immediately, close the dashboard app (swipe it away in the app switcher) and open it again.
+When the code changes on GitHub and its `version` goes up, Home Assistant shows **NDSM Dashboard** under Settings → Updates. Tap it → **Update**. Your `config.json` is kept.
+
+On the iPad, the dashboard reloads by itself within 6 hours. To see the change immediately, close the dashboard app (swipe it away in the app switcher) and open it again.
+
+**Moving from the old local copy** (the `ndsm_dashboard` folder in the `addons` share): first copy your `config.json` out of `addon_configs/local_ndsm_dashboard`. Then uninstall the local add-on, delete the folder from `addons`, install from the repository as in step 3, and put `config.json` into the new `addon_configs/…_ndsm_dashboard` folder. Restart the add-on.
 
 # Troubleshooting
 
