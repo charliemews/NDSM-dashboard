@@ -389,6 +389,8 @@ async function homeState() {
         state, via: via ? ({ Music: 'Apple Music' }[a.app_name] || a.app_name || 'AirPlay') : undefined,
         title: a.media_title, artist: a.media_artist, album: a.media_album_name, app: a.app_name,
         source: src.source, sources: src.source_list || [],
+        // the speaker's own power (the KEF Connector's on/off), where its inputs come from a separate entity
+        power: m.sourceEntity ? states[m.sourceEntity]?.state : undefined,
         volume: a.volume_level, muted: a.is_volume_muted,
         group: (a.group_members || []).filter((e) => music.some((x) => x.entity === e)),
         duration: a.media_duration, position: a.media_position, positionAt: a.media_position_updated_at,
