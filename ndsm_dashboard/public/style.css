@@ -646,3 +646,9 @@ button.line-card:active { transform: scale(.98); }
 .room-all svg.i { width: 14px; height: 14px; }
 .room-all.on { background: var(--rust-soft); color: var(--rust-light); }
 .room-all.busy { opacity: .55; pointer-events: none; }
+/* iPad Pro: keep room headings compact so Home fits with an alert at the bottom */
+@media (min-width: 1280px) and (min-height: 940px) {
+  .room-h { min-height: 28px; margin: 4px 2px -4px; }
+  .room-h:first-child { margin-top: 0; }
+  .room-all { padding: 5px 12px; }
+}
