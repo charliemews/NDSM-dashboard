@@ -937,7 +937,7 @@ const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
   try {
     if (url.pathname === '/api/build') return send(res, 200, { build: BUILD });
-    if (url.pathname === '/api/config') return send(res, 200, { build: BUILD, title: config.title, location: config.location, ferry: { lines: config.ferry?.lines || [] }, screensaver: config.screensaver || {}, musicShortcuts: config.musicShortcuts || [], musicStart: musicStart.map((b) => ({ name: b.name, icon: b.icon })), share: sharePublic(), sourceLabels: config.sourceLabels || {} });
+    if (url.pathname === '/api/config') return send(res, 200, { build: BUILD, title: config.title, location: config.location, ferry: { lines: config.ferry?.lines || [] }, screensaver: config.screensaver || {}, musicShortcuts: config.musicShortcuts || [], musicStart: musicStart.map((b) => ({ name: b.name, icon: b.icon })), share: sharePublic(), sourceLabels: config.sourceLabels || {}, switchGuide: config.switchGuide || [] });
     if (url.pathname === '/api/qr') {
       const item = share[Number(url.searchParams.get('i'))];
       if (!item) return send(res, 404, { error: 'no such QR code' });

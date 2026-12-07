@@ -200,7 +200,7 @@
     if (hour >= 4) d.setUTCDate(d.getUTCDate() + 1);
     return localEpoch(d.toISOString().slice(0, 10), '04:00');
   }
-  function openInfo(html) { $('info-card').innerHTML = html; $('info-sheet').hidden = false; $('info-card').scrollTop = 0; }
+  function openInfo(html) { $('info-card').classList.remove('wide'); $('info-card').innerHTML = html; $('info-sheet').hidden = false; $('info-card').scrollTop = 0; }
   function closeInfo() { $('info-sheet').hidden = true; infoLine = null; }
   let infoLine = null; // which ferry line the open timetable shows, so it can refresh
   $('info-sheet').addEventListener('click', (e) => { if (e.target.id === 'info-sheet') closeInfo(); });
@@ -1213,6 +1213,20 @@
   ['pointerdown', 'touchstart', 'keydown'].forEach((ev) => document.addEventListener(ev, () => { if (!saverMode) lastTouch = Date.now(); }, { passive: true }));
   $('saver').addEventListener('pointerup', (e) => { e.preventDefault(); e.stopPropagation(); setTimeout(hideSaver, 50); });
 
+  // ------------------------------------------------------------ switch guide: what each wall switch does
+  // config.switchGuide: [{ name, room, buttons: [{ button, press, double, hold }] }]
+  function setupGuide() { $('guide-btn').hidden = !(cfg.switchGuide || []).length; }
+  function guideSheetHTML() {
+    const kinds = [['press', 'Press'], ['double', 'Double press'], ['hold', 'Hold']];
+    const cards = (cfg.switchGuide || []).map((sw) => `<div class="sg-sw">
+      <div class="sg-name">${esc(sw.name)}${sw.room ? ` <span>${esc(sw.room)}</span>` : ''}</div>
+      ${(sw.buttons || []).map((b) => `<div class="sg-row"><div class="sg-btn">${esc(b.button)}</div><div class="sg-acts">${
+        kinds.filter(([k]) => b[k]).map(([k, label]) => `<div><b>${label}</b>${esc(b[k])}</div>`).join('')}</div></div>`).join('')}
+    </div>`).join('');
+    return `<div class="is-head"><div class="is-title">Switches</div></div><div class="is-sub">What each button does</div>${cards}`;
+  }
+  $('guide-btn').addEventListener('click', () => { infoLine = null; openInfo(guideSheetHTML()); $('info-card').classList.add('wide'); });
+
   // ------------------------------------------------------------ sharing: Wi-Fi and link QR codes
   let shareTimer = null;
   function setupShare() {
@@ -1257,10 +1271,11 @@
 
   // ------------------------------------------------------------ start
   $('share-btn').innerHTML = icon('qr-code');
+  $('guide-btn').innerHTML = icon('info');
   function loadAll() { loadWeather(); loadFerries(); loadHome(); }
   (async () => {
     try { cfg = await api('/api/config'); } catch {}
-    setupShare();
+    setupShare(); setupGuide();
     tickClock(); loadAll();
     setInterval(tickClock, 1000);
     setInterval(checkIdle, 5e3);  // a short idle time needs a quick check
