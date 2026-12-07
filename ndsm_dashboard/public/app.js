@@ -435,14 +435,15 @@
   // live view: video (about 13 frames a second, a few seconds behind) where the browser plays HLS, as the
   // iPad does; otherwise, or if the video fails, a still once a minute. Only while the window is open.
   let camTimer = null;
-  async function startCam(entity) {
+  async function startCam(entity, retried) {
     const v = $('pr-video'), note = $('pr-cam-note');
     if (v.canPlayType('application/vnd.apple.mpegurl')) {
       try {
         const r = await api('/api/printer/stream?entity=' + encodeURIComponent(entity));
         if (sheetEntity !== entity) return;
         v.onplaying = () => { note.hidden = true; v.hidden = false; };
-        v.onerror = () => { v.hidden = true; stillLoop(entity); };
+        // a dropped stream gets one fresh start, then stills
+        v.onerror = () => { v.hidden = true; if (!retried && sheetEntity === entity) startCam(entity, true); else stillLoop(entity); };
         v.src = r.url;
         v.play().catch(() => {});
         return;
