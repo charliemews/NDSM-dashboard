@@ -1219,49 +1219,91 @@
   $('saver').addEventListener('pointerup', (e) => { e.preventDefault(); e.stopPropagation(); setTimeout(hideSaver, 50); });
 
   // ------------------------------------------------------------ scenes: a window per room (config.scenes)
-  // Scene buttons, then sliders for the whole room: brightness for every light that's on, and one
-  // white for every light that has it, so the colour bulbs stay in step with each other.
-  let scenesRoom = null;
-  const roomLightTiles = (room) => (lastHome?.tiles || []).filter((t) => t.room === room && t.entity.startsWith('light.') && t.state !== 'unavailable');
+  // Scene buttons, then the room's lights to pick from (all to start with), and brightness, white
+  // and colour for the picked ones. White and colour go to each picked light that has them, all to
+  // the same value, so the colour bulbs match each other.
+  let scenesRoom = null, scenesSel = new Set(), scTouched = 0;
+  const roomLightTiles = (room) => (lastHome?.tiles || []).filter((t) => t.room === room && t.entity.startsWith('light.'));
+  const scPicked = () => roomLightTiles(scenesRoom).filter((t) => scenesSel.has(t.entity) && t.state !== 'unavailable');
   function scenesGridHTML(room) {
     return ((lastHome?.scenes || {})[room] || []).map((sc, i) => `<button class="sc-btn${sc.active ? ' on' : ''}" data-sc="${i}">
       <span class="sc-ic">${icon(sc.icon || 'sparkles')}</span><span class="sc-nm">${esc(sc.name)}</span></button>`).join('');
   }
+  function scValues() {
+    const on = scPicked().filter((t) => t.state === 'on');
+    const bris = on.map(brightnessPct).filter((b) => b != null);
+    const warm = on.find((t) => t.attributes.color_mode === 'color_temp' && t.attributes.color_temp_kelvin);
+    return { bri: bris.length ? Math.round(bris.reduce((a, b) => a + b, 0) / bris.length) : null, k: warm ? warm.attributes.color_temp_kelvin : null };
+  }
+  function scLightsHTML() {
+    return roomLightTiles(scenesRoom).map((t) => `<button class="sc-light${scenesSel.has(t.entity) ? ' sel' : ''}${t.state === 'on' ? ' lit' : ''}" data-scl="${esc(t.entity)}"
+      ${t.state === 'unavailable' ? 'disabled' : ''}><i></i>${esc(t.name)}</button>`).join('');
+  }
+  function scControlsHTML() {
+    const picked = scPicked(), caps = picked.map(lightCaps), v = scValues();
+    if (!picked.length) return '<div class="sc-none">Pick a light to change it</div>';
+    const colours = SWATCHES.filter((x) => x.hs);
+    return `${caps.some((c) => c.dim) ? `<div class="ls-label">Brightness <span id="sc-bri-v">${v.bri != null ? v.bri + '%' : 'Off'}</span></div>
+      <input type="range" class="ls-range ls-bri" id="sc-bri" min="1" max="100" value="${v.bri ?? 100}">` : ''}
+      ${caps.some((c) => c.temp) ? `<div class="ls-label">White</div>
+      <input type="range" class="ls-range ls-temp" id="sc-temp" min="2000" max="6500" step="50" value="${Math.min(6500, Math.max(2000, v.k ?? 2700))}">` : ''}
+      ${caps.some((c) => c.colour) ? `<div class="ls-label">Colour</div><div class="ls-swatches sc-swatches">${colours.map((x, i) =>
+        `<button class="ls-swatch" data-scc="${i}" style="background:${hsCss(x.hs)}" aria-label="${x.label}"></button>`).join('')}</div>` : ''}`;
+  }
   function openScenes(room) {
     scenesRoom = room; infoLine = null;
-    const lights = roomLightTiles(room);
-    const on = lights.filter((t) => t.state === 'on');
-    const bris = on.map(brightnessPct).filter((b) => b != null);
-    const bri = bris.length ? Math.round(bris.reduce((a, b) => a + b, 0) / bris.length) : 100;
-    const temps = lights.filter((t) => lightCaps(t).temp);
-    const k = temps.find((t) => t.state === 'on' && t.attributes.color_temp_kelvin)?.attributes.color_temp_kelvin || 2700;
+    scenesSel = new Set(roomLightTiles(room).map((t) => t.entity));
     openInfo(`<div class="is-head"><div class="is-title">${esc(room)}</div></div><div class="is-sub">Scenes</div>
       <div class="sc-grid" id="sc-grid">${scenesGridHTML(room)}</div>
-      <div class="ls-label">Brightness <span id="sc-bri-v">${bri}%</span></div>
-      <input type="range" class="ls-range ls-bri" id="sc-bri" min="1" max="100" value="${bri}">
-      ${temps.length ? `<div class="ls-label">White <span>${esc(temps.map((t) => t.name).join(' + '))}, in sync</span></div>
-      <input type="range" class="ls-range ls-temp" id="sc-temp" min="2000" max="6500" step="50" value="${Math.min(6500, Math.max(2000, k))}">` : ''}
+      <div class="ls-label">Lights</div><div class="sc-lights" id="sc-lights">${scLightsHTML()}</div>
+      <div id="sc-ctl">${scControlsHTML()}</div>
       <button class="sc-off" id="sc-off">${icon('power')} All off</button>`);
   }
-  function refreshScenes() { if (scenesRoom && !$('info-sheet').hidden && $('sc-grid')) $('sc-grid').innerHTML = scenesGridHTML(scenesRoom); }
-  const roomAdjust = (value) => act(null, 'room_adjust', { room: scenesRoom, ...value });
+  // new state from Home Assistant: scene buttons, which lights are on, and the sliders (unless just moved)
+  function refreshScenes() {
+    if (!scenesRoom || $('info-sheet').hidden || !$('sc-grid')) return;
+    $('sc-grid').innerHTML = scenesGridHTML(scenesRoom);
+    $('sc-lights').innerHTML = scLightsHTML();
+    if (Date.now() - scTouched < 4000) return;
+    const v = scValues();
+    if ($('sc-bri') && v.bri != null) { $('sc-bri').value = v.bri; $('sc-bri-v').textContent = v.bri + '%'; }
+    if ($('sc-bri') && v.bri == null) $('sc-bri-v').textContent = 'Off';
+    if ($('sc-temp') && v.k != null) $('sc-temp').value = v.k;
+  }
+  const scSend = (value) => {
+    scTouched = Date.now();
+    [1500, 3500].forEach((ms) => setTimeout(loadHome, ms)); // lights fade over a second
+    return act(null, 'lights_adjust', { room: scenesRoom, entities: [...scenesSel], ...value });
+  };
   $('info-card').addEventListener('click', (ev) => {
+    if (!scenesRoom) return;
     const b = ev.target.closest('[data-sc]');
-    if (b && scenesRoom) {
+    if (b) {
       $('sc-grid').querySelectorAll('.sc-btn').forEach((x) => x.classList.toggle('on', x === b));
-      [1500, 3500].forEach((ms) => setTimeout(loadHome, ms)); // lights fade over a second
+      scTouched = 0;
+      [1500, 3500].forEach((ms) => setTimeout(loadHome, ms));
       return act(null, 'scene', { room: scenesRoom, i: Number(b.dataset.sc) }, b);
     }
-    if (ev.target.closest('#sc-off') && scenesRoom) {
+    const l = ev.target.closest('[data-scl]');
+    if (l) {
+      if (scenesSel.has(l.dataset.scl)) scenesSel.delete(l.dataset.scl); else scenesSel.add(l.dataset.scl);
+      $('sc-lights').innerHTML = scLightsHTML(); $('sc-ctl').innerHTML = scControlsHTML();
+      return;
+    }
+    const c = ev.target.closest('[data-scc]');
+    if (c) return scSend({ hs_color: SWATCHES.filter((x) => x.hs)[Number(c.dataset.scc)].hs });
+    if (ev.target.closest('#sc-off')) {
       $('sc-grid').querySelectorAll('.sc-btn').forEach((x) => x.classList.remove('on'));
       return act(null, 'room_lights', { room: scenesRoom, on: false }, ev.target.closest('#sc-off'));
     }
   });
-  $('info-card').addEventListener('input', (ev) => { if (ev.target.id === 'sc-bri') $('sc-bri-v').textContent = ev.target.value + '%'; });
+  $('info-card').addEventListener('input', (ev) => {
+    if (ev.target.id === 'sc-bri') { scTouched = Date.now(); $('sc-bri-v').textContent = ev.target.value + '%'; }
+    if (ev.target.id === 'sc-temp') scTouched = Date.now();
+  });
   $('info-card').addEventListener('change', (ev) => {
-    if (ev.target.id === 'sc-bri') roomAdjust({ brightness_pct: Number(ev.target.value) });
-    if (ev.target.id === 'sc-temp') roomAdjust({ color_temp_kelvin: Number(ev.target.value) });
-    if (ev.target.id === 'sc-bri' || ev.target.id === 'sc-temp') [1500, 3500].forEach((ms) => setTimeout(loadHome, ms));
+    if (ev.target.id === 'sc-bri') scSend({ brightness_pct: Number(ev.target.value) });
+    if (ev.target.id === 'sc-temp') scSend({ color_temp_kelvin: Number(ev.target.value) });
   });
 
   // ------------------------------------------------------------ switch guide: what each wall switch does

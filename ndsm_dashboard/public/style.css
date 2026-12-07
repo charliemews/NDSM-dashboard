@@ -835,3 +835,12 @@ html.modal-open, html.modal-open body { position: fixed; inset: 0; width: 100%; 
   display: flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; }
 .sc-off svg.i { width: 18px; height: 18px; }
 .sc-off.busy { opacity: .55; }
+.sc-lights { display: flex; flex-wrap: wrap; gap: 8px; }
+.sc-light { border: 2px solid transparent; border-radius: 99px; padding: 8px 14px 8px 10px; background: var(--panel-2); color: var(--muted); font: inherit; font-size: 15px; font-weight: 600;
+  display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
+.sc-light i { width: 10px; height: 10px; border-radius: 50%; background: rgba(239, 232, 220, .2); }
+.sc-light.lit i { background: var(--rust-light); }
+.sc-light.sel { border-color: var(--rust-light); color: var(--text); }
+.sc-light:disabled { opacity: .4; }
+.sc-none { color: var(--muted); font-size: 15px; margin: 16px 0 4px; }
+.sc-swatches { margin-top: 0; }

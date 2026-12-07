@@ -430,23 +430,29 @@ async function runScene(room, i) {
     await haFetch(`/api/services/light/${off ? 'turn_off' : 'turn_on'}`, { method: 'POST', body: JSON.stringify({ entity_id: ids, ...set, ...fade }) });
   }));
 }
-// The scenes window's sliders: brightness for the room's lights that are on (all of them if none are),
-// white for every light in the room that has it (which turns it on), all to the same value.
-async function roomAdjust(room, v) {
+// The scenes window: brightness, white or colour for the lights picked in a room, all to the same value.
+// Each light gets only what it can do: brightness if it dims, white if it has colour temperature,
+// colour if it has colour. A Hue effect is switched off when white or a colour is set.
+async function lightsAdjust(room, v) {
   const areas = await haAreas();
-  const ids = tiles.filter((t) => (t.room || areas[t.entity] || 'Other') === room && t.entity.startsWith('light.')).flatMap(members);
-  if (!ids.length) throw new Error('No lights in ' + room);
-  const { brightness_pct, color_temp_kelvin } = lightSettings(v);
+  const picked = new Set(Array.isArray(v?.entities) ? v.entities : []);
+  const ids = tiles.filter((t) => (t.room || areas[t.entity] || 'Other') === room && t.entity.startsWith('light.') && picked.has(t.entity)).flatMap(members);
+  if (!ids.length) throw new Error('No lights picked');
+  const { brightness_pct, color_temp_kelvin, hs_color } = lightSettings(v);
   if (!HA_LIVE) { for (const e of ids) demoState[e].state = 'on'; return; }
-  const st = (await Promise.all(ids.map((e) => haFetch('/api/states/' + e).catch(() => null)))).filter(Boolean);
+  const st = (await Promise.all(ids.map((e) => haFetch('/api/states/' + e).catch(() => null)))).filter((s) => s && s.state !== 'unavailable');
   const modes = (s) => s.attributes?.supported_color_modes || [];
-  const call = (entity_id, data) => entity_id.length && haFetch('/api/services/light/turn_on', { method: 'POST', body: JSON.stringify({ entity_id, ...data, transition: 1 }) });
-  if (color_temp_kelvin) await call(st.filter((s) => modes(s).includes('color_temp')).map((s) => s.entity_id), { color_temp_kelvin });
-  if (brightness_pct) {
-    const dim = st.filter((s) => s.state !== 'unavailable' && modes(s).some((m) => m !== 'onoff'));
-    const on = dim.filter((s) => s.state === 'on');
-    await call((on.length ? on : dim).map((s) => s.entity_id), { brightness_pct });
+  const fxOff = (s) => ((s.attributes?.effect_list || []).includes('off') ? { effect: 'off' } : {});
+  const calls = [];
+  for (const s of st) {
+    const data = {};
+    if (brightness_pct && modes(s).some((m) => m !== 'onoff')) data.brightness_pct = brightness_pct;
+    if (color_temp_kelvin && modes(s).includes('color_temp')) Object.assign(data, { color_temp_kelvin }, fxOff(s));
+    if (hs_color && modes(s).some((m) => ['hs', 'xy', 'rgb', 'rgbw', 'rgbww'].includes(m))) Object.assign(data, { hs_color }, fxOff(s));
+    if (!Object.keys(data).length) continue;
+    calls.push(haFetch('/api/services/light/turn_on', { method: 'POST', body: JSON.stringify({ entity_id: s.entity_id, ...data, transition: 1 }) }));
   }
+  await Promise.all(calls);
 }
 function sceneActive(s, states) {
   const parts = sceneParts(s);
@@ -790,7 +796,7 @@ async function homeAction(entity, action, value, single = false) {
     Object.assign(demoState[entity], { state: 'on' }); demoState[entity].attributes.preset_mode = value; return;
   }
   if (action === 'scene') return runScene(String(value?.room || ''), Number(value?.i));
-  if (action === 'room_adjust') return roomAdjust(String(value?.room || ''), value);
+  if (action === 'lights_adjust') return lightsAdjust(String(value?.room || ''), value);
   if (action === 'room_lights') return roomLights(String(value?.room || ''), Boolean(value?.on));
   if (!allowed.has(entity)) throw new Error('Entity not in config: ' + entity);
   if (action === 'position') return coverPosition(entity, value);
