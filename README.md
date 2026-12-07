@@ -51,6 +51,7 @@ Add these under **Settings → Devices & services → Add integration**. Most ar
 - [ ] **Your other devices** (thermostat, blinds, lock…): add their integrations. For devices already in Apple Home:
   - **Matter devices:** these can be in both. In Apple Home, open the device → Turn On Pairing Mode, then enter the code in HA's **Matter** integration.
   - **Other brands:** many have their own HA integration.
+- [ ] Optional, **HomePod temperatures** (HomePod mini and HomePod 2nd gen have a sensor): Home Assistant can't read them by itself. One option is the community integration **HomePod Sensor Link** (HACS → search *HomePod Sensor Link*; check it's listed and supports your HomePods before relying on it). The older alternative is an Apple Home/Shortcuts automation that sends the readings to Home Assistant every few minutes. Once there's a temperature sensor with "HomePod" in its name, the dashboard shows it next to "Home"; otherwise list the sensors in `indoorTemperature`.
 - [ ] Optional, **HomeKit Bridge**: shows HA devices (including the washer and KEF) in Apple Home and Siri.
 - [ ] Optional, **Areas**: put each device in a room (device page → ✏️ → Area). The dashboard uses these rooms for any tile you don't give a `room` in the config.
 
@@ -143,6 +144,7 @@ The older approach, a ▶ button that runs an iPad Shortcut (`musicShortcuts`), 
 | `sourceLabels` | Friendly names for speaker inputs, e.g. `"analog": "Record player"`. Matching ignores upper and lower case. |
 | `share` | The Wi-Fi QR code: `{ "type": "wifi", "title": "Wi-Fi", "subtitle": "…", "ssid": "network name", "password": "…", "showPassword": true }`. Add `"hidden": true` for a hidden network, `"security": "WEP"` for very old routers. |
 | `roomOrder` | Order of the rooms in the Home column, e.g. `["Living room", "Kitchen", "Bedroom", "Bathroom", "Whole home"]`. Rooms not listed come after these; "Other" comes last. |
+| `indoorTemperature` | Optional. The temperature next to "Home": one sensor or a list, e.g. `["sensor.living_room_homepod_temperature", "sensor.bathroom_homepod_temperature"]` (several are averaged; hold a finger on it to see each one). Left out, any temperature sensor with "HomePod" in its name or ID is used, and nothing shows if there's none. |
 | `tiles` | Your devices (see below). Only entities listed here can be controlled through the dashboard. |
 | `homeAssistant.url` / `token` | **Only outside the add-on** (see [Running without the add-on](#running-without-the-add-on)). Leave them as they are in the add-on. |
 
@@ -155,7 +157,7 @@ The older approach, a ▶ button that runs an iPad Shortcut (`musicShortcuts`), 
 | *(group)* | Add `"entities": ["light.a", "light.b"]` to a tile to drive several lights or blinds as one (`entity` is the first of them). It shows On/Open if any of them is, e.g. "On · 1 of 3". |
 | `scene`, `script` | Tap to run. |
 | `climate` | Full-width row with − / + for the target temperature (0.5° steps). |
-| `cover` (blinds) | Tap to open/close. |
+| `cover` (blinds) | Tap to open/close. Press and hold to set how far open (0–100%), with Open and Close buttons. For a group of blinds (`"entities": [...]`) the panel has a slider for all of them and one for each blind. |
 | `lock` | Tap to lock. Unlocking takes a second tap within 3 seconds. |
 | `sensor` | Shows the value. Add `"unit": "°C"` if HA doesn't give one. |
 

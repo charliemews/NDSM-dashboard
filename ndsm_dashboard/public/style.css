@@ -743,3 +743,16 @@ html.modal-open, html.modal-open body { position: fixed; inset: 0; width: 100%; 
   #home-panel .tiles { gap: 8px; }
   #home-panel .tile:not(.wide):not(.wide-row) { padding-left: 12px; padding-right: 10px; }
 }
+
+/* indoor temperature next to "Home" */
+.h-temp { display: inline-flex; align-items: center; gap: 3px; margin-left: 12px; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif; font-size: 17px; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; letter-spacing: 0; align-self: center; }
+.h-temp svg.i { width: 17px; height: 17px; color: var(--emerald); }
+.h-temp[hidden] { display: none; }
+
+/* blinds panel: dark when closed, light when open */
+.bl-range { background: linear-gradient(90deg, #1c211e, #d9cdb5); }
+.bl-btns { display: flex; gap: 10px; margin-top: 20px; }
+.bl-btns button { flex: 1; height: 50px; border: 0; border-radius: 16px; background: var(--panel-2); color: var(--text); font: inherit; font-size: 16px; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 6px; }
+.bl-btns button svg.i { width: 20px; height: 20px; color: var(--muted); }
+.bl-btns button:active { background: var(--rust-soft); }
+.bl-btns button.busy { opacity: .55; }

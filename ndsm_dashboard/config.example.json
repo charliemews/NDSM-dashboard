@@ -84,7 +84,11 @@
     },
     {
       "room": "Living room",
-      "entity": "cover.living_room_blinds",
+      "entity": "cover.living_room_blinds_left",
+      "entities": [
+        "cover.living_room_blinds_left",
+        "cover.living_room_blinds_right"
+      ],
       "name": "Blinds",
       "icon": "blinds"
     },

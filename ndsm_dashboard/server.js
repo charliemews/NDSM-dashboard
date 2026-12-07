@@ -237,15 +237,37 @@ const musicStart = config.musicStart || [];
 const musicEntities = music.flatMap((m) => [m.entity, m.sourceEntity].filter(Boolean));
 // a tile can drive several entities at once ("entities": [...], e.g. three lamps or two blinds)
 const members = (t) => (Array.isArray(t.entities) && t.entities.length ? t.entities : [t.entity]);
+// Indoor temperature next to "Home": "indoorTemperature" in config.json (one sensor or a list), e.g. the
+// HomePods' sensors. Without it, any temperature sensor with "HomePod" in its name or ID is used.
+function indoorEntities() {
+  const c = config.indoorTemperature;
+  return (Array.isArray(c) ? c : c ? [c] : []).filter((e) => typeof e === 'string' && e.startsWith('sensor.'));
+}
+function indoorTemp(all) {
+  const ids = indoorEntities();
+  const isTemp = (s) => s && s.attributes?.device_class === 'temperature' && Number.isFinite(parseFloat(s.state));
+  const picked = ids.length ? ids.map((e) => all[e]).filter(isTemp)
+    : Object.values(all).filter((s) => isTemp(s) && s.entity_id.startsWith('sensor.') && /homepod/i.test(s.entity_id + ' ' + (s.attributes.friendly_name || '')));
+  if (!picked.length) return null;
+  const toC = (s) => (/F/.test(s.attributes.unit_of_measurement || '') ? (parseFloat(s.state) - 32) / 1.8 : parseFloat(s.state));
+  const rooms = picked.map((s) => ({ name: String(s.attributes.friendly_name || s.entity_id).replace(/\s*temperature$/i, ''), temp: Math.round(toC(s) * 10) / 10 }));
+  return { temp: Math.round((rooms.reduce((a, r) => a + r.temp, 0) / rooms.length) * 10) / 10, rooms };
+}
+
 const allowed = new Set([...tiles.filter((t) => t.kind !== 'appliance').flatMap(members), ...musicEntities]);
 // entities the dashboard may read (appliance tiles also read a remaining-time sensor)
 // appliance controls (e.g. the LG washer): { operation, remoteStart, delayedEnd, readyAt } entity IDs
 const ctl = (t) => (t.kind === 'appliance' && t.controls && typeof t.controls === 'object' ? t.controls : null);
 const readable = new Set([...tiles.flatMap((t) => [...members(t), t.remainingEntity, t.totalEntity, t.doneEvent,
-  ...Object.values(ctl(t) || {})].filter((e) => typeof e === 'string')), ...musicEntities]);
+  ...Object.values(ctl(t) || {})].filter((e) => typeof e === 'string')), ...musicEntities, ...indoorEntities()]);
 const demoStart = Date.now();
 const demoWasher = {}; // demo: entity -> 'pause' | 'reserved' after Pause / Ready by
 const demoState = Object.fromEntries(tiles.flatMap((t) => members(t).map((e) => [e, demoInitial(t)])));
+// demo blinds get names like Home Assistant's ("Living room blinds left")
+for (const [e, s] of Object.entries(demoState)) if (e.startsWith('cover.')) {
+  const n = e.split('.')[1].replace(/_/g, ' ');
+  s.attributes.friendly_name = n[0].toUpperCase() + n.slice(1);
+}
 // demo: the first two speakers play the same song together (like KEF + Bathroom over AirPlay); DEMO_MUSIC_IDLE=1 starts with nothing playing
 music.forEach((m, i) => {
   demoState[m.entity] = i < 2 && !process.env.DEMO_MUSIC_IDLE
@@ -262,7 +284,7 @@ function demoInitial(t) {
   if (t.kind === 'appliance') return { state: 'running', attributes: {} };
   if (d === 'climate') return { state: 'heat', attributes: { current_temperature: 20.5, temperature: 21 } };
   if (d === 'sensor') return { state: t.demoValue ?? '21.3', attributes: { unit_of_measurement: t.unit || '°C' } };
-  if (d === 'cover') return { state: 'open', attributes: {} };
+  if (d === 'cover') return { state: 'open', attributes: { current_position: 100, supported_features: 15 } };
   if (d === 'lock') return { state: 'locked', attributes: {} };
   if (d === 'scene' || d === 'script') return { state: 'idle', attributes: {} };
   if (d === 'light') {
@@ -300,12 +322,14 @@ async function haAreas() {
 }
 
 async function homeState() {
-  let states;
+  let states, indoor;
   if (HA_LIVE) {
     const all = await haFetch('/api/states');
     states = Object.fromEntries(all.filter((s) => readable.has(s.entity_id)).map((s) => [s.entity_id, s]));
+    indoor = indoorTemp(Object.fromEntries(all.map((s) => [s.entity_id, s])));
   } else {
     states = demoState;
+    indoor = { temp: 21.4, rooms: [{ name: 'Living room HomePod', temp: 20.8 }, { name: 'Bathroom HomePod', temp: 22.0 }] };
     // demo washer: 12 minutes left when the server starts, then finishes
     for (const t of tiles.filter((x) => x.kind === 'appliance')) {
       const mins = Number(process.env.DEMO_WASH_MIN ?? 12);
@@ -329,6 +353,7 @@ async function homeState() {
   const areas = await haAreas();
   return {
     mode: HA_LIVE ? 'live' : 'demo',
+    indoor,
     musicError: musicError && Date.now() - musicError.at < 60e3 ? musicError.text : null,
     music: music.map((m) => {
       const a = states[m.entity]?.attributes || {};
@@ -351,6 +376,10 @@ async function homeState() {
       ...t,
       room: t.room || areas[t.entity] || 'Other',
       ...combined(t, states),
+      // a group of blinds: each one's name and position, for the press-and-hold panel
+      ...(t.entity.startsWith('cover.') && members(t).length > 1 ? { parts: members(t).map((e) => ({
+        entity: e, name: states[e]?.attributes?.friendly_name || e, state: states[e]?.state ?? 'unavailable',
+        position: states[e]?.attributes?.current_position ?? null })) } : {}),
       // finished: the appliance's "complete" event (an event entity: its state is when it last fired)
       finished: t.doneEvent && (t.doneEventTypes || []).includes(states[t.doneEvent]?.attributes?.event_type) && Date.parse(states[t.doneEvent]?.state)
         ? { at: states[t.doneEvent].state } : undefined,
@@ -663,10 +692,23 @@ async function applianceAction(entity, value) {
   await haFetch('/api/services/select/select_option', { method: 'POST', body: JSON.stringify({ entity_id: c.operation, option: op }) });
 }
 
+// Blinds to a position (0 closed, 100 open): one blind, or every blind in a group tile.
+async function coverPosition(entity, value) {
+  const pos = Math.round(Number(value?.position ?? value));
+  if (!Number.isFinite(pos) || pos < 0 || pos > 100) throw new Error('Position must be 0 to 100');
+  // single: just this blind, even when it's also the first blind of a group tile
+  const group = !value?.single && tiles.find((t) => t.entity === entity && members(t).length > 1);
+  const ids = group ? members(group) : [entity];
+  if (!ids.every((e) => e.startsWith('cover.'))) throw new Error('Not a blind: ' + entity);
+  if (HA_LIVE) return void await haFetch('/api/services/cover/set_cover_position', { method: 'POST', body: JSON.stringify({ entity_id: ids, position: pos }) });
+  for (const e of ids) Object.assign(demoState[e], { state: pos > 0 ? 'open' : 'closed', attributes: { ...demoState[e].attributes, current_position: pos } });
+}
+
 async function homeAction(entity, action, value, single = false) {
   if (action === 'appliance') return applianceAction(entity, value);
   if (action === 'room_lights') return roomLights(String(value?.room || ''), Boolean(value?.on));
   if (!allowed.has(entity)) throw new Error('Entity not in config: ' + entity);
+  if (action === 'position') return coverPosition(entity, value);
   // a group tile acts on all its entities
   const group = !single && tiles.find((t) => t.entity === entity && members(t).length > 1);
   if (group) {
@@ -735,8 +777,8 @@ async function homeAction(entity, action, value, single = false) {
   }
   const s = demoState[entity];
   if (action === 'toggle') s.state = s.state === 'on' ? 'off' : 'on';
-  if (action === 'open') s.state = 'open';
-  if (action === 'close') s.state = 'closed';
+  if (action === 'open') { s.state = 'open'; if ('current_position' in s.attributes) s.attributes.current_position = 100; }
+  if (action === 'close') { s.state = 'closed'; if ('current_position' in s.attributes) s.attributes.current_position = 0; }
   if (action === 'lock') s.state = 'locked';
   if (action === 'unlock') s.state = 'unlocked';
   if (action === 'set_temperature') s.attributes.temperature = Number(value);

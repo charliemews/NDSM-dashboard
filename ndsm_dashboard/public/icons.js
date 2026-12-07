@@ -69,5 +69,7 @@ window.ICONS = {
 "plus": "<path d=\"M5 12h14\" /> <path d=\"M12 5v14\" />",
 "clock": "<circle cx=\"12\" cy=\"12\" r=\"10\" /> <polyline points=\"12 6 12 12 16 14\" />",
 "search": "<circle cx=\"11\" cy=\"11\" r=\"8\" /> <path d=\"m21 21-4.3-4.3\" />",
+"chevron-down": "<path d=\"m6 9 6 6 6-6\" />",
+"chevron-up": "<path d=\"m18 15-6-6-6 6\" />",
 "arrow-up": "<path d=\"m5 12 7-7 7 7\" /> <path d=\"M12 19V5\" />"
 };

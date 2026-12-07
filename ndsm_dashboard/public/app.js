@@ -403,7 +403,12 @@
         if (lightCaps(t).dim) adjustable = ' adjustable';
       }
       if (kind === 'scene') label = 'Tap to run';
-      if (kind === 'cover') { on = st === 'open'; label = st[0].toUpperCase() + st.slice(1); }
+      if (kind === 'cover') {
+        on = st === 'open'; label = st[0].toUpperCase() + st.slice(1);
+        const pos = t.attributes.current_position;
+        if (st === 'open' && pos != null && pos > 0 && pos < 100 && !t.parts) label += ` · ${pos}%`;
+        if (coverCanSet(t)) adjustable = ' adjustable';
+      }
       // group tiles: say when only some of them are on/open
       if (t.count && t.count.on < t.count.live && (st === 'on' || st === 'open')) label += ` · ${t.count.on} of ${t.count.live}`;
       if (kind === 'lock') { on = st === 'unlocked'; label = armed[t.entity] ? 'Tap again to unlock' : st[0].toUpperCase() + st.slice(1); }
@@ -422,6 +427,13 @@
     $('tiles').innerHTML = rooms.map((r) =>
       roomHead(r, h.tiles.filter((t) => t.room === r)) + h.tiles.filter((t) => t.room === r).map(tileHTML).join('')).join('');
     $('tiles').dataset.json = JSON.stringify(h.tiles);
+    // indoor temperature (HomePods' sensors) next to "Home"; with several, the average, each room on hold
+    const indoor = h.indoor;
+    $('indoor').hidden = !indoor;
+    if (indoor) {
+      $('indoor').innerHTML = `${icon('thermometer')}${indoor.temp.toFixed(1)}°`;
+      $('indoor').title = indoor.rooms.map((r) => `${r.name}: ${r.temp.toFixed(1)}°`).join('\n');
+    }
     tickWash();
     homeAlerts = alerts;
     renderAlerts();
@@ -494,6 +506,7 @@
   function openSheet(entity) {
     const t = tileByEntity(entity);
     if (!t) return;
+    if (t.entity.startsWith('cover.')) return openBlinds(t);
     sheetEntity = entity;
     const caps = lightCaps(t), a = t.attributes;
     const bri = brightnessPct(t) ?? 100;
@@ -547,8 +560,61 @@
   $('light-sheet').addEventListener('pointercancel', endWheel);
 
   function closeSheet() { sheetEntity = null; $('light-sheet').hidden = true; }
+
+  // ------------------------------------------------------------ blinds: press and hold for a position
+  // One slider for a single blind. A group gets a slider for all of them and one per blind.
+  // A slider moves the blinds when you let go (not while dragging), so the motors aren't sent a stream of commands.
+  function coverCanSet(t) {
+    const a = t.attributes || {};
+    return t.entity.startsWith('cover.') && (a.current_position != null || ((a.supported_features || 0) & 4) !== 0);
+  }
+  // "Living room blinds left" + "Living room blinds right" -> "Left", "Right"
+  function shortNames(names) {
+    if (names.length < 2) return names;
+    const words = names.map((n) => n.split(' '));
+    let i = 0;
+    while (words.every((w) => w.length > i + 1 && w[i].toLowerCase() === words[0][i].toLowerCase())) i++;
+    return words.map((w) => { const r = w.slice(i).join(' '); return r[0].toUpperCase() + r.slice(1); });
+  }
+  const posOf = (x) => (x.position != null ? x.position : x.state === 'closed' ? 0 : 100);
+  function blindRow(id, label, pos, single) {
+    return `<div class="ls-label">${esc(label)} <span id="bl-v-${id}">${pos}%</span></div>
+      <input type="range" class="ls-range bl-range" data-bl="${esc(id)}" data-single="${single ? 1 : 0}" min="0" max="100" step="5" value="${pos}">`;
+  }
+  function openBlinds(t) {
+    sheetEntity = t.entity;
+    const parts = t.parts || [];
+    const names = shortNames(parts.map((p) => p.name));
+    const all = parts.length ? Math.round(parts.reduce((a, p) => a + posOf(p), 0) / parts.length) : posOf({ position: t.attributes.current_position, state: t.state });
+    $('ls-card').innerHTML = `
+      <div class="ls-head"><div><div class="ls-name">${esc(t.name)}</div><div class="ls-state" id="ls-state"></div></div></div>
+      ${blindRow(t.entity, parts.length ? 'All blinds' : 'Open', all, false)}
+      ${parts.map((p, i) => blindRow(p.entity, names[i], posOf(p), true)).join('')}
+      <div class="bl-btns"><button data-bl-go="close">${icon('chevron-down')} Close</button><button data-bl-go="open">${icon('chevron-up')} Open</button></div>`;
+    updateSheetHead();
+    $('light-sheet').hidden = false;
+  }
+  $('light-sheet').addEventListener('input', (ev) => {
+    const r = ev.target.closest('.bl-range'); if (!r) return;
+    $('bl-v-' + r.dataset.bl).textContent = r.value + '%';
+    // moving "All blinds" moves each blind's slider with it
+    if (r.dataset.single === '0') for (const x of $('ls-card').querySelectorAll('.bl-range[data-single="1"]')) { x.value = r.value; $('bl-v-' + x.dataset.bl).textContent = r.value + '%'; }
+  });
+  $('light-sheet').addEventListener('change', (ev) => {
+    const r = ev.target.closest('.bl-range'); if (!r) return;
+    act(r.dataset.single === '1' ? r.dataset.bl : sheetEntity, 'position', { position: Number(r.value), single: r.dataset.single === '1' }, null);
+  });
   function updateSheetHead() {
     const t = tileByEntity(sheetEntity);
+    if (t && t.entity.startsWith('cover.')) {
+      if (!$('ls-state')) return;
+      const parts = t.parts || [];
+      const open = parts.length ? parts.filter((p) => p.state === 'open').length : null;
+      $('ls-state').textContent = t.state === 'unavailable' ? 'Unavailable'
+        : parts.length ? (open === parts.length ? 'All open' : open ? `${open} of ${parts.length} open` : 'All closed')
+        : t.state[0].toUpperCase() + t.state.slice(1);
+      return;
+    }
     if (!t || !$('ls-state')) return;
     const on = t.state === 'on', pct = brightnessPct(t);
     $('ls-state').textContent = t.state === 'unavailable' ? 'Unavailable' : on ? `On${pct != null ? ' · ' + pct + '%' : ''}` : 'Off';
@@ -576,6 +642,12 @@
   });
   $('light-sheet').addEventListener('click', (ev) => {
     if (ev.target.id === 'light-sheet') return closeSheet();
+    const go = ev.target.closest('[data-bl-go]');
+    if (go) {
+      const v = go.dataset.blGo === 'open' ? 100 : 0;
+      for (const x of $('ls-card').querySelectorAll('.bl-range')) { x.value = v; $('bl-v-' + x.dataset.bl).textContent = v + '%'; }
+      return act(sheetEntity, go.dataset.blGo, null, go);
+    }
     if (ev.target.closest('#ls-power')) {
       const t = tileByEntity(sheetEntity);
       return sendLight(t && t.state === 'on' ? { on: false } : { on: true });
