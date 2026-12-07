@@ -448,10 +448,11 @@
   const isActive = (p) => (p.state === 'playing' || p.state === 'paused') && p.title;
   const onInput = (p) => p.source && !/^(wifi|wi-fi|airplay|spotify|network)$/i.test(p.source) && !isActive(p) && !['off', 'standby', 'unavailable'].includes(p.state);
 
-  function volRow(p, labelled) {
+  function volRow(p, status) {
     const vol = Math.round((p.volume ?? 0) * 100);
-    return `<div class="vol">${labelled ? `<span class="vname">${esc(p.name)}</span>` : ''}<button data-ma="mute" data-e="${esc(p.entity)}">${icon(p.muted ? 'volume-x' : 'volume-1')}</button>
-      <input type="range" min="0" max="100" value="${vol}" data-e="${esc(p.entity)}" ${p.state === 'unavailable' || p.state === 'off' ? 'disabled' : ''}></div>`;
+    const label = status != null ? `<span class="vs-name">${itemIcon(p)}<b>${esc(p.name)}</b><em>${esc(status)}</em></span>` : '';
+    return `<div class="vol"><button data-ma="mute" data-e="${esc(p.entity)}">${icon(p.muted ? 'volume-x' : 'volume-1')}</button>
+      <div class="vs${p.state === 'unavailable' || p.state === 'off' ? ' off' : ''}" data-e="${esc(p.entity)}" data-v="${vol}"><div class="vs-fill" style="width:${vol}%"></div>${label}<span class="vs-val">${vol}</span></div></div>`;
   }
   function srcRow(p) {
     if (!p.sources || p.sources.length < 2) return '';
@@ -461,6 +462,7 @@
   // (tap a speaker to add it to or take it out of the group).
   const queueInfo = {}; // leader entity -> { current, next, items } from Music Assistant
   const fmtDur = (s) => (s == null || !isFinite(s) ? '' : `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`);
+  const barPos = (dur, pos, at, playing) => Math.min(dur, Math.max(0, pos + (playing && at ? (Date.now() - at) / 1000 : 0)));
   function nowPlayingCard(members, opt = {}) {
     const p = members[0]; // commands go to the leader (first speaker of the group)
     const q = opt.starting ? null : queueInfo[p.entity];
@@ -472,7 +474,7 @@
       const on = inGroup.has(m.entity), lead = m.entity === p.entity;
       return `<button class="np-chip${on ? ' on' : ''}${lead ? ' lead' : ''}" ${lead || opt.starting ? 'disabled' : ''} data-group="${on ? 'leave' : 'join'}" data-lead="${esc(p.entity)}" data-e="${esc(m.entity)}">${on ? icon('speaker') : '+'} ${esc(m.name)}</button>`;
     }).join('');
-    const progress = !opt.starting && p.duration ? `<div class="np-prog"><div class="np-bar" data-dur="${p.duration}" data-pos="${p.position ?? 0}" data-at="${esc(p.positionAt || '')}" data-playing="${p.state === 'playing' ? 1 : 0}"><i></i></div>
+    const progress = !opt.starting && p.duration ? `<div class="np-prog"><div class="np-bar" data-dur="${p.duration}" data-pos="${p.position ?? 0}" data-at="${esc(p.positionAt || '')}" data-playing="${p.state === 'playing' ? 1 : 0}"><i style="width:${(barPos(p.duration, p.position ?? 0, Date.parse(p.positionAt || ''), p.state === 'playing') / p.duration) * 100}%"></i></div>
         <div class="np-times"><span class="np-el"></span><span>${fmtDur(p.duration)}</span></div></div>` : '';
     const upNext = q && q.next ? `<div class="np-next"><span>Up next</span> ${esc(q.next.name)}${q.next.artist ? ' · ' + esc(q.next.artist) : ''}</div>` : '';
     return `<div class="player np2${p.state === 'playing' || opt.starting ? ' playing' : ''}${opt.starting ? ' starting' : ''}">
@@ -486,20 +488,18 @@
         <button data-ma="next" data-e="${esc(p.entity)}" aria-label="Next" ${opt.starting ? 'disabled' : ''}>${icon('skip-forward')}</button>
       </div>
       ${upNext}
-      <div class="np-chips">${chips}</div>
-      ${members.map((m) => volRow(m, members.length > 1)).join('')}
-      ${members.map(srcRow).join('')}</div>`;
+      <div class="np-chips">${chips}</div></div>`;
   }
   // progress bars tick locally between refreshes
-  setInterval(() => {
+  function tickBars() {
     for (const b of document.querySelectorAll('.np-bar')) {
-      const dur = Number(b.dataset.dur), at = Date.parse(b.dataset.at);
-      let pos = Number(b.dataset.pos) + (b.dataset.playing === '1' && at ? (Date.now() - at) / 1000 : 0);
-      pos = Math.min(dur, Math.max(0, pos));
+      const dur = Number(b.dataset.dur);
+      const pos = barPos(dur, Number(b.dataset.pos), Date.parse(b.dataset.at), b.dataset.playing === '1');
       b.firstElementChild.style.width = (dur ? (pos / dur) * 100 : 0) + '%';
       const el = b.parentElement.querySelector('.np-el'); if (el) el.textContent = fmtDur(pos);
     }
-  }, 1000);
+  }
+  setInterval(tickBars, 1000);
   // Up next comes from Music Assistant's queue; fetched for each playing group, refreshed when the song changes.
   const queueFetched = {};
   async function refreshQueue(leader, title) {
@@ -512,18 +512,32 @@
 
   // Tapping play in Browse shows the card straight away; the real state takes over once the speakers report it.
   let pendingPlay = null;
-  function idleCard(p) {
-    return `<div class="player compact${onInput(p) ? ' on-input' : ''}"><div class="p-head"><b>${itemIcon(p)} ${esc(p.name)}</b>
-      <span>${esc(onInput(p) ? srcLabel(p.source) : STATUS[p.state] || p.state)}</span></div>${volRow(p)}${srcRow(p)}</div>`;
+  // every speaker at the bottom: volume, and the KEF's inputs (Wi-Fi, TV, optical...)
+  function speakerRow(p) {
+    const status = onInput(p) ? srcLabel(p.source) : STATUS[p.state] || p.state;
+    return `<div class="spk${onInput(p) ? ' on-input' : ''}">${volRow(p, status)}${srcRow(p)}</div>`;
   }
-  function slimRow(p) {
-    return `<div class="player slim"><b>${itemIcon(p)} ${esc(p.name)}</b><span class="muted">${esc(STATUS[p.state] || p.state)}</span>${volRow(p)}</div>`;
+  // update the panel in place: only cards that changed are replaced, so art and progress don't flicker
+  const sansLive = (h) => h.replace(/ data-(pos|at)="[^"]*"/g, '').replace(/<i style="width:[^"]*">/g, '<i>').replace(/<span class="np-el">[^<]*</g, '<span class="np-el"><');
+  function morph(box, html) {
+    const t = document.createElement('div'); t.innerHTML = html;
+    const next = [...t.children];
+    next.forEach((n, i) => {
+      const o = box.children[i];
+      if (!o) return box.appendChild(n);
+      if (sansLive(o.outerHTML) === sansLive(n.outerHTML)) {
+        const ob = o.querySelector('.np-bar'), nb = n.querySelector('.np-bar');
+        if (ob && nb) { ob.dataset.pos = nb.dataset.pos; ob.dataset.at = nb.dataset.at; }
+      } else box.replaceChild(n, o);
+    });
+    while (box.children.length > next.length) box.lastElementChild.remove();
+    tickBars();
   }
 
   function renderMusic(players) {
     musicData = players;
     if (dragging) return; // don't yank the slider out from under a finger
-    if (!players.length) { $('music').innerHTML = '<div class="empty">Add speakers under "music" in config.json.</div>'; return; }
+    if (!players.length) { morph($('music'), '<div class="empty">Add speakers under "music" in config.json.</div>'); return; }
     const byId = Object.fromEntries(players.map((p) => [p.entity, p]));
     const done = new Set();
     const cards = [];
@@ -552,12 +566,10 @@
         members.forEach((m) => done.add(m.entity));
         cards.push(nowPlayingCard(members));
         refreshQueue(members[0].entity, members[0].title);
-      } else {
-        done.add(p.entity);
-        cards.push(p.secondary ? slimRow(p) : idleCard(p));
       }
     }
-    $('music').innerHTML = startRow() + cards.join('');
+    if (!cards.length) cards.push(`<div class="np-empty">${icon('music')}<span>Nothing playing. Tap <b>Browse</b> to pick something.</span></div>`);
+    morph($('music'), startRow() + cards.join('') + `<div class="spk-list"><div class="spk-h">Speakers</div>${players.map(speakerRow).join('')}</div>`);
   }
 
   // Start music: run an iPad Shortcut (plays a playlist on chosen speakers) or open Apple Music.
@@ -567,7 +579,6 @@
       `<button class="start" data-start="${i}">${itemIcon({ icon: m.icon || 'play', entity: 'script.x' })} ${esc(m.name)}</button>`));
     items.push(...(cfg.musicShortcuts || []).map((m) =>
       `<a class="start" href="shortcuts://run-shortcut?name=${encodeURIComponent(m.shortcut || m.name)}">${itemIcon({ icon: m.icon || 'play', entity: 'script.x' })} ${esc(m.name)}</a>`));
-    items.push('<a class="start ghost" href="music://">Open Apple Music</a>');
     return `<div class="starts">${items.join('')}</div>`;
   }
   // ------------------------------------------------------------ music browse: search Music Assistant, recently played
@@ -691,12 +702,34 @@
     const value = b.dataset.ma === 'mute' ? !(p && p.muted) : b.dataset.ma === 'source' ? b.dataset.src : null;
     act(b.dataset.e, b.dataset.ma, value, b);
   });
-  $('music').addEventListener('input', (e) => { if (e.target.type === 'range') dragging = true; });
-  $('music').addEventListener('change', (e) => {
-    if (e.target.type !== 'range') return;
-    dragging = false;
-    act(e.target.dataset.e, 'volume', Number(e.target.value) / 100);
+  let slide = null; // { el, start, v, sentAt, moved }
+  const slideVal = (el, x) => { const r = el.getBoundingClientRect(); return Math.round(Math.min(1, Math.max(0, (x - r.left) / r.width)) * 100); };
+  const showVol = (el, v) => { el.dataset.v = v; el.firstElementChild.style.width = v + '%'; el.lastElementChild.textContent = v; };
+  const sendVol = (entity, v) => fetch('/api/home/action', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ entity, action: 'volume', value: v / 100 }) }).catch(() => {});
+  $('music').addEventListener('pointerdown', (e) => {
+    const el = e.target.closest('.vs');
+    if (!el || el.classList.contains('off')) return;
+    dragging = true;
+    el.setPointerCapture(e.pointerId);
+    el.classList.add('active');
+    slide = { el, start: Number(el.dataset.v), v: slideVal(el, e.clientX), sentAt: 0, moved: false };
+    showVol(el, slide.v);
   });
+  $('music').addEventListener('pointermove', (e) => {
+    if (!slide) return;
+    slide.v = slideVal(slide.el, e.clientX); slide.moved = true;
+    showVol(slide.el, slide.v);
+    if (Date.now() - slide.sentAt > 300) { slide.sentAt = Date.now(); sendVol(slide.el.dataset.e, slide.v); }
+  });
+  const endSlide = (cancel) => {
+    if (!slide) return;
+    const { el, v, start } = slide; slide = null; dragging = false;
+    el.classList.remove('active');
+    if (cancel) return showVol(el, start); // finger went to scroll the page instead
+    act(el.dataset.e, 'volume', v / 100);
+  };
+  $('music').addEventListener('pointerup', () => endSlide(false));
+  $('music').addEventListener('pointercancel', () => endSlide(true));
 
   // ------------------------------------------------------------ screensaver: idle, night and movie mode
   // iPadOS doesn't let a web page change the backlight, so the screensaver dims by going

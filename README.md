@@ -15,6 +15,7 @@ A full-screen dashboard for a wall-mounted iPad, in three columns:
   - **KEF inputs:** Wi-Fi, TV, record player and the rest.
   - **Browse:** search Music Assistant (artists, albums, playlists, songs) or pick something you played before, choose the speakers, and it plays. It switches to the new song straight away while the speakers catch up. **+** adds a song to the queue instead.
   - **Now playing:** album art, progress, what's up next, and a chip per speaker: tap one to add it to the group or take it out.
+  - **Speakers:** at the bottom of the music panel, one volume bar per speaker (drag anywhere on the bar), and the KEF's inputs (Wi-Fi, TV, optical...).
   - **Start buttons:** each one groups the speakers and starts a playlist through Music Assistant.
 - **Right, home controls**, grouped by room with Living room first. This column also has the washing machine status, which shows a green banner when the wash is done.
 - **Top right buttons:**

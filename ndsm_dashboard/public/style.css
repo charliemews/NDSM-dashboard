@@ -403,3 +403,38 @@ button.start { border: 0; font-family: inherit; cursor: pointer; }
 .mb-add { flex: none; width: 36px; height: 36px; border-radius: 50%; background: var(--panel-2); color: var(--text); display: flex; align-items: center; justify-content: center; font-size: 22px; font-weight: 500; line-height: 1; }
 .mb-add:active { background: var(--emerald-soft); color: var(--emerald); }
 .toast { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 99; background: var(--text); color: var(--bg); font-weight: 600; font-size: 15px; padding: 12px 20px; border-radius: 99px; box-shadow: 0 10px 30px rgba(0, 0, 0, .4); }
+
+/* v1.6: speakers at the bottom of the music panel, touch volume sliders */
+.np-empty { display: flex; align-items: center; gap: 12px; padding: 18px 16px; border-radius: 18px; background: var(--panel-2); border: 1px solid var(--edge); color: var(--muted); font-size: 14px; }
+.np-empty svg.i { width: 22px; height: 22px; color: var(--rust-light); flex: none; }
+.np-empty b { color: var(--text); }
+.spk-list { margin-top: auto; padding-top: 6px; display: flex; flex-direction: column; gap: 8px; }
+.spk-h { color: var(--muted); font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; margin: 4px 2px 0; }
+.spk { background: var(--panel-2); border: 1px solid var(--edge); border-radius: 16px; padding: 10px 12px; }
+.spk.on-input { background: linear-gradient(160deg, rgba(63, 178, 130, .2), var(--panel-2) 70%); }
+.spk-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 14px; }
+.spk-head b { display: inline-flex; align-items: center; gap: 7px; font-weight: 600; white-space: nowrap; }
+.spk-head b svg.i { width: 17px; height: 17px; color: var(--emerald); }
+.spk-head span { color: var(--muted); font-size: 13px; }
+.spk .vol { margin-top: 8px; }
+.spk .sources { margin-top: 8px; }
+.vs { position: relative; flex: 1; min-width: 0; height: 40px; border-radius: 12px; background: var(--panel); overflow: hidden; touch-action: pan-y; cursor: pointer; -webkit-user-select: none; user-select: none; }
+.vs-fill { position: absolute; inset: 0 auto 0 0; background: var(--emerald-soft); box-shadow: inset -3px 0 0 var(--emerald); pointer-events: none; }
+.vs-val { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); font-size: 13px; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; pointer-events: none; }
+.vs.active .vs-fill { background: rgba(63, 178, 130, .4); }
+.vs.active .vs-val { color: var(--text); }
+.vs.off { opacity: .4; cursor: default; }
+/* compact: speaker name sits inside its volume bar; smaller art so the title has room */
+.np-art { width: 92px; height: 92px; border-radius: 14px; font-size: 30px; }
+.player.np2 .np-top { gap: 12px; }
+.player.np2 .title { font-size: 18px; overflow-wrap: anywhere; }
+.spk { background: none; border: 0; padding: 0; }
+.spk.on-input .vs { box-shadow: inset 0 0 0 1.5px var(--emerald); }
+.spk .vol { margin-top: 0; gap: 6px; }
+.spk .vol button { width: 30px; }
+.spk .sources { margin: 6px 0 2px 36px; }
+.spk .sources button { padding: 6px 11px; font-size: 13px; }
+.vs-name { position: absolute; left: 10px; right: 40px; top: 50%; transform: translateY(-50%); display: flex; align-items: center; gap: 6px; font-size: 14px; pointer-events: none; white-space: nowrap; overflow: hidden; }
+.vs-name svg.i { width: 15px; height: 15px; color: var(--emerald); flex: none; }
+.vs-name b { font-weight: 600; }
+.vs-name em { font-style: normal; color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; }
