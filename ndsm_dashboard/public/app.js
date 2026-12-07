@@ -201,7 +201,7 @@
     return localEpoch(d.toISOString().slice(0, 10), '04:00');
   }
   function openInfo(html) { alertsOpen = false; $('info-card').classList.remove('wide'); $('info-card').innerHTML = html; $('info-sheet').hidden = false; $('info-card').scrollTop = 0; }
-  function closeInfo() { $('info-sheet').hidden = true; infoLine = null; scenesRoom = null; alertsOpen = false; }
+  function closeInfo() { $('info-sheet').hidden = true; infoLine = null; scenesRoom = null; alertsOpen = false; inputsFor = null; }
   let infoLine = null; // which ferry line the open timetable shows, so it can refresh
   $('info-sheet').addEventListener('click', (e) => { if (e.target.id === 'info-sheet') closeInfo(); });
 
@@ -1005,8 +1005,29 @@
   }
   function srcRow(p) {
     if (!p.sources || p.sources.length < 2) return '';
-    return `<div class="sources">${p.sources.map((src) => `<button data-ma="source" data-src="${esc(src)}" data-e="${esc(p.entity)}" class="${src === p.source ? 'active' : ''}">${esc(srcLabel(src))}</button>`).join('')}</div>`;
+    return `<div class="sources">${p.sources.map((src) => `<button data-src="${esc(src)}" data-e="${esc(p.entity)}" class="${src === p.source ? 'active' : ''}">${esc(srcLabel(src))}</button>`).join('')}</div>`;
   }
+  // a speaker's inputs (Wi-Fi, Bluetooth, TV, Record player...): press and hold its volume slider
+  let inputsFor = null;
+  function openInputs(entity) {
+    const p = musicData.find((x) => x.entity === entity);
+    if (!p || !p.sources || p.sources.length < 2) return;
+    infoLine = null;
+    openInfo(`<div class="is-head"><div class="is-title">${esc(p.name)}</div></div><div class="is-sub">Input</div><div id="inputs-list" class="inputs-list">${srcRow(p)}</div>`);
+    inputsFor = entity;
+  }
+  function refreshInputs() {
+    const p = inputsFor && !$('info-sheet').hidden && $('inputs-list') && musicData.find((x) => x.entity === inputsFor);
+    if (p && !inputBusy) $('inputs-list').innerHTML = srcRow(p);
+  }
+  let inputBusy = false;
+  $('info-card').addEventListener('click', async (ev) => {
+    const b = ev.target.closest('#inputs-list [data-src]');
+    if (!b) return;
+    for (const x of $('inputs-list').querySelectorAll('[data-src]')) x.classList.toggle('active', x === b);
+    inputBusy = true;
+    try { await act(b.dataset.e, 'source', b.dataset.src, b); } finally { inputBusy = false; }
+  });
   // Now playing: big artwork, title, progress, controls, up next, and the speakers in the group
   // (tap a speaker to add it to or take it out of the group).
   const queueInfo = {}; // leader entity -> { current, next, items } from Music Assistant
@@ -1068,7 +1089,7 @@
     const realInput = onInput(p) && (p.sources || []).includes(p.source) && !/music assistant/i.test(p.source);
     const inGroup = musicData.some((m) => m.group && m.group.length > 1 && m.group.includes(p.entity) && isActive(m));
     const status = realInput ? srcLabel(p.source) : inGroup && !isActive(p) ? 'In group' : STATUS[p.state] || p.state;
-    return `<div class="spk${realInput ? ' on-input' : ''}${groupedNow.has(p.entity) ? ' grouped' : ''}">${volRow(p, status)}${srcRow(p)}</div>`;
+    return `<div class="spk${realInput ? ' on-input' : ''}${groupedNow.has(p.entity) ? ' grouped' : ''}">${volRow(p, status)}</div>`; // inputs: press and hold the slider
   }
   // update the panel in place: only cards that changed are replaced, so art and progress don't flicker
   const sansLive = (h) => h.replace(/ data-(pos|at)="[^"]*"/g, '').replace(/<i style="width:[^"]*">/g, '<i>').replace(/<span class="np-el">[^<]*</g, '<span class="np-el"><');
@@ -1090,6 +1111,7 @@
   function renderMusic(players) {
     musicData = players;
     renderSaver();
+    refreshInputs();
     if (dragging) return; // don't yank the slider out from under a finger
     if (!players.length) { morph($('music'), '<div class="empty">Add speakers under "music" in config.json.</div>'); return; }
     const byId = Object.fromEntries(players.map((p) => [p.entity, p]));
@@ -1319,17 +1341,23 @@
     dragging = true;
     try { el.setPointerCapture(e.pointerId); } catch { /* keep sliding without capture */ }
     el.classList.add('active');
-    slide = { el, start: Number(el.dataset.v), v: slideVal(el, e.clientX), sentAt: 0, moved: false };
+    slide = { el, start: Number(el.dataset.v), v: slideVal(el, e.clientX), sentAt: 0, moved: false, x0: e.clientX, y0: e.clientY };
     showVol(el, slide.v);
+    // held still for half a second: leave the volume as it was and open the inputs instead
+    const p = musicData.find((x) => x.entity === el.dataset.e);
+    if (p && p.sources && p.sources.length > 1) slide.hold = setTimeout(() => { if (slide && slide.el === el) { endSlide(true); openInputs(el.dataset.e); } }, 500);
   });
   $('music').addEventListener('pointermove', (e) => {
     if (!slide) return;
+    if (slide.hold && Math.hypot(e.clientX - slide.x0, e.clientY - slide.y0) < 8) return; // still deciding: hold or slide
+    clearTimeout(slide.hold); slide.hold = null;
     slide.v = slideVal(slide.el, e.clientX); slide.moved = true;
     showVol(slide.el, slide.v);
     if (Date.now() - slide.sentAt > 300) { slide.sentAt = Date.now(); sendVol(slide.el.dataset.e, slide.v); }
   });
   const endSlide = (cancel) => {
     if (!slide) return;
+    clearTimeout(slide.hold);
     const { el, v, start } = slide; slide = null; dragging = false;
     el.classList.remove('active');
     if (cancel) return showVol(el, start); // finger went to scroll the page instead

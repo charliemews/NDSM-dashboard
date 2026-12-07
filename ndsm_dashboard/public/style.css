@@ -906,3 +906,7 @@ html.modal-open, html.modal-open body { position: fixed; inset: 0; width: 100%; 
 .sheet-alerts { width: auto; margin-top: 16px; }
 .sheet-alerts .alert { color: var(--muted); border-color: var(--edge); }
 .sheet-alerts .a-t { color: var(--text); }
+/* a speaker's inputs window (press and hold its volume slider): big buttons, two to a row */
+.inputs-list .sources { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px; }
+.inputs-list .sources button { padding: 16px; font-size: 17px; border-radius: 16px; }
+.inputs-list .sources button.busy { opacity: .55; }
