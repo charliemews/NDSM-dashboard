@@ -111,15 +111,19 @@
 
     // bar chart; log-ish scale so drizzle is still visible
     const W = 300, H = 90, n = pts.length, bw = W / n;
+    $('rain-chart').setAttribute('viewBox', `0 0 ${W} ${H}`); // bars are drawn on a 90-high canvas
     const scale = (mm) => mm <= 0 ? 0 : Math.min(1, Math.log10(1 + mm * 3) / Math.log10(1 + 10 * 3));
     const bars = pts.map((p, i) => {
-      const h = scale(p.mmh) * (H - 8);
+      const h = Math.max(scale(p.mmh) * (H - 8), p.mmh > 0 ? 3 : 0);
       return `<rect x="${i * bw + 1}" y="${H - h}" width="${bw - 2}" height="${h}" rx="2" style="fill:var(--blue)" opacity="${0.45 + scale(p.mmh) * 0.55}"/>`;
     }).join('');
-    const grid = [1, 4].map((mm) => `<line x1="0" x2="${W}" y1="${H - scale(mm) * (H - 8)}" y2="${H - scale(mm) * (H - 8)}" stroke="rgba(239,232,220,.1)" stroke-dasharray="3 3"/>`).join('');
-    $('rain-chart').innerHTML = grid + bars;
-    const last = pts[pts.length - 1];
-    $('rain-axis').innerHTML = `<span>now</span><span>${fmtTime(pts[Math.floor(n / 2)].time)}</span><span>${fmtTime(last.time)}</span><span>${rain.source}</span>`;
+    // dashed lines every 30 minutes (the 1 hour one a little stronger) instead of clock labels
+    const t0 = new Date(pts[0].time).getTime(), step = (rain.stepMinutes || 5) * 60e3, span = n * step;
+    const marks = [30, 60, 90].map((m) => {
+      const x = ((now + m * 60e3 - t0) / span) * W;
+      return x > 2 && x < W - 2 ? `<line x1="${x}" x2="${x}" y1="0" y2="${H}" stroke="rgba(239,232,220,${m === 60 ? .28 : .14})" stroke-width="1" stroke-dasharray="3 4" vector-effect="non-scaling-stroke"/>` : '';
+    }).join('');
+    $('rain-chart').innerHTML = marks + bars;
   }
 
   // ------------------------------------------------------------ ferries

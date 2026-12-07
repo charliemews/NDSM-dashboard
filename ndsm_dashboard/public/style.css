@@ -477,7 +477,7 @@ button.start { border: 0; font-family: inherit; cursor: pointer; }
   #weather-panel .details { font-size: 15px; margin-top: 6px; }
   #weather-panel { padding-top: 16px; padding-bottom: 16px; }
   #weather-panel .rain-summary { font-size: 18px; margin: 10px 0 6px; }
-  #weather-panel .rain-chart { height: 46px; }
+  #weather-panel .rain-chart { height: 60px; }
   #weather-panel .rain-axis { font-size: 14px; }
   #weather-panel .hourly { margin-top: 10px; gap: 6px; }
   #weather-panel .hour { min-width: 52px; flex: 1 0 auto; padding: 5px 2px; font-size: 14px; }

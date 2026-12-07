@@ -112,7 +112,7 @@ The older approach, a ▶ button that runs an iPad Shortcut (`musicShortcuts`), 
 
 - [ ] **Bottom right:** no red "mock data", "demo data" or error lines.
 - [ ] **Ferries:** real departures from NDSM, with no "Ferries:" error at the bottom right.
-- [ ] **Rain chart:** "Buienradar" at its bottom right. "Open-Meteo" there means Buienradar didn't answer and the fallback is in use.
+- [ ] **Rain chart:** the bars cover the next 2 hours, with dashed lines at 30 min, 1 hour and 1½ hours. To see which source it uses, open `http://<pi-ip>:8080/api/weather` and look for `"source"`: "Buienradar" is normal, "Open-Meteo" means Buienradar didn't answer and the fallback is in use.
 - [ ] **Tiles:** each one switches the right device.
 - [ ] **KEF inputs:** compare them with the KEF's `source_list` in Developer tools → States. If aux has another name than `analog`/`aux`, add it to `sourceLabels` as "Record player".
 - [ ] **Speaker group:** play on KEF + Bathroom from the ▶ button, then press pause on the dashboard. Both should stop. If only the KEF stops, tell me and I'll change how the group's controls work.
