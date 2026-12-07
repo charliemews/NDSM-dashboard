@@ -649,7 +649,8 @@
     if (mins > RAIN_WARN_MIN || mins < -5) return null;
     return mins <= 0 ? `${rainSummary.kind} starting now` : `${rainSummary.kind} in ${mins} min · ${fmtTime(rainSummary.startsAt)}`;
   }
-  function renderAlerts() { $('alerts').innerHTML = alertsHTML(false); renderSaver(); }
+  // On the dashboard the washer tile itself shows "Finished", so the banner is only on the screensaver.
+  function renderAlerts() { $('alerts').innerHTML = ''; renderSaver(); }
 
   // ------------------------------------------------------------ music (HomePods, KEF via Home Assistant)
   let dragging = false;

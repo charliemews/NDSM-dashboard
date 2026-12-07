@@ -695,3 +695,29 @@ html.modal-open, html.modal-open body { position: fixed; inset: 0; width: 100%; 
 .wash-prog { height: 4px; border-radius: 2px; background: rgba(255, 255, 255, .12); overflow: hidden; margin-top: 6px; width: 100%; min-width: 160px; }
 .wash-prog i { display: block; height: 100%; width: 0; background: var(--emerald); border-radius: 2px; }
 .wash-prog { min-width: 220px; }
+/* three equal columns: clock/weather/ferries, music, home (the gap is counted so they're exactly a third each) */
+@media (orientation: landscape) {
+  main { --gap: 14px; grid-template-columns: minmax(0, calc((100% - 2 * var(--gap)) / 3)) minmax(0, 1fr); }
+  .right-panels { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+}
+@media (min-width: 1280px) and (min-height: 940px) {
+  main { --gap: 18px; }
+}
+/* home tiles in the narrower (one-third) column: icon on top, name and state below, each on one line */
+@media (orientation: landscape) {
+  #home-panel .tile:not(.wide):not(.wide-row) { flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 6px; min-height: 0; }
+  #home-panel .tile:not(.wide):not(.wide-row) > div:last-child { width: 100%; }
+  #home-panel .tile:not(.wide):not(.wide-row) .nm,
+  #home-panel .tile:not(.wide):not(.wide-row) .st { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+}
+@media (orientation: landscape) and (min-width: 1280px) and (min-height: 940px) {
+  #home-panel .tile:not(.wide):not(.wide-row) { padding: 11px 14px 10px; }
+  #home-panel .tile:not(.wide):not(.wide-row) .ic svg.i { width: 24px; height: 24px; }
+  #home-panel .tile:not(.wide):not(.wide-row) .nm { font-size: 16px; }
+  #home-panel .tile:not(.wide):not(.wide-row) .st { font-size: 13px; margin-top: 1px; }
+}
+@media (orientation: landscape) and (min-width: 1280px) and (min-height: 940px) {
+  #home-panel .tile:not(.wide):not(.wide-row) { padding: 8px 14px 7px; gap: 3px; }
+  #home-panel .tile:not(.wide):not(.wide-row) .ic svg.i { width: 22px; height: 22px; }
+  #home-panel .tile.adjustable::after { top: 9px; }
+}

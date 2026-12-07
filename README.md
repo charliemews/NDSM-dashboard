@@ -18,9 +18,10 @@ A full-screen dashboard for a wall-mounted iPad, laid out for the **iPad Pro 12.
   - **Now playing:** album art, progress, what's up next, and a chip per speaker: tap one to add it to the group or take it out.
   - **Speakers:** at the bottom of the music panel, one volume bar per speaker (drag anywhere on the bar), and the KEF's inputs (Wi-Fi, TV, optical...).
   - **Start buttons:** each one groups the speakers and starts a playlist through Music Assistant.
-- **Right, home controls**, grouped by room with Living room first. This column also has the washing machine status, which shows a green banner when the wash is done.
+- **Right, home controls**, grouped by room with Living room first. Tiles show their icon on top with the name and state below. This column also has the washing machine, whose tile turns green when the wash is done.
 - **Wi-Fi QR button** at the top right of the Home tile: guests scan it to join the Wi-Fi.
-- **Bottom of the Home tile:** alerts (like the washing machine being done) and any data errors.
+- **Bottom of the Home tile:** any data errors.
+- **Three equal columns** on the iPad in landscape: clock, weather and ferries; music; home.
 - **Screensaver:** a calm, dim clock screen after a few idle minutes, the same day and night.
 
 It runs as a Home Assistant add-on on the Raspberry Pi, next to Home Assistant. Ferries and weather need no API keys.
