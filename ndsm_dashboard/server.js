@@ -230,7 +230,7 @@ const musicEntities = music.flatMap((m) => [m.entity, m.sourceEntity].filter(Boo
 const members = (t) => (Array.isArray(t.entities) && t.entities.length ? t.entities : [t.entity]);
 const allowed = new Set([...tiles.filter((t) => t.kind !== 'appliance').flatMap(members), ...musicEntities]);
 // entities the dashboard may read (appliance tiles also read a remaining-time sensor)
-const readable = new Set([...tiles.flatMap((t) => [...members(t), t.remainingEntity].filter(Boolean)), ...musicEntities]);
+const readable = new Set([...tiles.flatMap((t) => [...members(t), t.remainingEntity, t.doneEvent].filter(Boolean)), ...musicEntities]);
 const demoStart = Date.now();
 const demoState = Object.fromEntries(tiles.flatMap((t) => members(t).map((e) => [e, demoInitial(t)])));
 // demo: the first two speakers play the same song together (like KEF + Bathroom over AirPlay); DEMO_MUSIC_IDLE=1 starts with nothing playing
@@ -295,8 +295,12 @@ async function homeState() {
     states = demoState;
     // demo washer: 12 minutes left when the server starts, then finishes
     for (const t of tiles.filter((x) => x.kind === 'appliance')) {
-      const left = Math.max(0, 12 - Math.floor((Date.now() - demoStart) / 60e3));
-      states[t.entity] = { state: left > 0 ? 'running' : 'end', attributes: {} };
+      const mins = Number(process.env.DEMO_WASH_MIN ?? 12);
+      const left = Math.max(0, mins - Math.floor((Date.now() - demoStart) / 60e3));
+      // like the LG washer: "end" for a moment, then straight to power_off, with a "complete" event
+      states[t.entity] = { state: left > 0 ? 'running' : t.doneEvent ? 'power_off' : 'end', attributes: {} };
+      if (t.doneEvent) states[t.doneEvent] = left > 0 ? { state: 'unknown', attributes: {} }
+        : { state: new Date(demoStart + mins * 60e3).toISOString(), attributes: { event_type: (t.doneEventTypes || ['done'])[0] } };
       if (t.remainingEntity) states[t.remainingEntity] = { state: String(left), attributes: { unit_of_measurement: 'min' } };
     }
   }
@@ -325,6 +329,9 @@ async function homeState() {
       ...t,
       room: t.room || areas[t.entity] || 'Other',
       ...combined(t, states),
+      // finished: the appliance's "complete" event (an event entity: its state is when it last fired)
+      finished: t.doneEvent && (t.doneEventTypes || []).includes(states[t.doneEvent]?.attributes?.event_type) && Date.parse(states[t.doneEvent]?.state)
+        ? { at: states[t.doneEvent].state } : undefined,
       remaining: t.remainingEntity ? { state: states[t.remainingEntity]?.state, unit: states[t.remainingEntity]?.attributes?.unit_of_measurement } : undefined,
     })),
   };

@@ -286,14 +286,24 @@
   }
 
   const dismissed = JSON.parse(localStorage.getItem('dismissed') || '{}');
+  // Which finish this is: "end" while the status says so, else the time of the appliance's "complete"
+  // event (the LG washer only shows "end" for a moment before powering off). Null when not finished.
+  function finishKey(t) {
+    if ((t.doneStates || ['end']).includes(t.state)) return 'end';
+    const idle = (t.idleStates || ['power_off', 'off']).includes(t.state);
+    const at = t.finished && Date.parse(t.finished.at);
+    return idle && at && Date.now() - at < 8 * 3600e3 ? t.finished.at : null;
+  }
   function applianceTile(t, base) {
-    const done = (t.doneStates || ['end']).includes(t.state);
+    const key = finishKey(t), done = key != null;
     const idle = (t.idleStates || ['power_off', 'off']).includes(t.state);
     if (!done && dismissed[t.entity]) { delete dismissed[t.entity]; localStorage.setItem('dismissed', JSON.stringify(dismissed)); }
+    if (done && dismissed[t.entity] && dismissed[t.entity] !== key && dismissed[t.entity] !== true) { delete dismissed[t.entity]; localStorage.setItem('dismissed', JSON.stringify(dismissed)); }
     const left = remainingMinutes(t.remaining);
     const pretty = (s) => String(s).replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
     let label, cls = '';
-    if (done) { label = dismissed[t.entity] ? 'Finished' : 'Finished · tap to clear'; cls = dismissed[t.entity] ? '' : ' done'; }
+    const when = key && key !== 'end' ? ' at ' + fmtTime(Date.parse(key)) : '';
+    if (done) { label = dismissed[t.entity] ? `Finished${when}` : `Finished${when} · tap to clear`; cls = dismissed[t.entity] ? '' : ' done'; }
     else if (idle) label = 'Off';
     else {
       cls = ' on';
@@ -550,7 +560,7 @@
       return act(entity, 'set_temperature', target, tile);
     }
     if (kind === 'appliance') {
-      if ((t.doneStates || ['end']).includes(t.state)) { dismissed[entity] = true; localStorage.setItem('dismissed', JSON.stringify(dismissed)); return loadHome(); }
+      if (finishKey(t)) { dismissed[entity] = finishKey(t); localStorage.setItem('dismissed', JSON.stringify(dismissed)); return loadHome(); }
       return;
     }
     if (kind === 'toggle') return act(entity, 'toggle', null, tile);

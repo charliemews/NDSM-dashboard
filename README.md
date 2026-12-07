@@ -174,9 +174,11 @@ The `icon` of a tile, speaker or music button is the name of a line icon:
 ```json
 { "room": "Bathroom", "kind": "appliance", "name": "Washing machine", "icon": "washing-machine",
   "entity": "sensor.<washer>_current_status", "remainingEntity": "sensor.<washer>_remaining_time",
-  "doneStates": ["end"], "idleStates": ["power_off", "initial", "sleep", "off", "unavailable"] }
+  "doneStates": ["end"], "idleStates": ["power_off", "initial", "sleep", "off", "unavailable"],
+  "doneEvent": "event.washer_notification", "doneEventTypes": ["washing_is_complete"] }
 ```
 - **While it runs:** the tile shows the stage, the time left and when it'll be ready.
+- **`doneEvent` (optional):** the LG washer shows `end` for under a minute before powering off, so the finished banner uses its "complete" event instead (an `event.` entity; `doneEventTypes` lists which event types mean finished). The banner stays until tapped, or for 8 hours.
 - **When the status matches `doneStates`:** the tile turns green and a "Washing machine is finished" banner appears. Tap the tile to clear it.
 
 ---
