@@ -203,7 +203,7 @@ The `icon` of a tile, speaker or music button is the name of a line icon:
 
 **Wi-Fi QR code.**
 - **Setting it up:** in `config.json`, fill in the `share` entry with your network name (`ssid`) and `password`, then restart the add-on. A guest network is best. The button only appears when there is a `share` entry.
-- **Options:** `"showPassword": false` leaves the password off the card (the QR code still contains it). `"hidden": true` for a hidden network, `"security": "WEP"` for very old routers. `"security"` defaults to `"WPA"` (also right for WPA2/WPA3); use `"WEP"` for very old routers, and leave `password` empty for an open network.
+- **Options:** `"showPassword": false` leaves the password off the card (the QR code still contains it). `"hidden": true` for a hidden network. `"security"` defaults to `"WPA"` (also right for WPA2/WPA3); use `"WEP"` for very old routers, and leave `password` empty for an open network.
 - **Opening it:** the QR button shows the code full screen, with the network name and password as text for laptops.
 - **Closing it:** tap anywhere. It also closes by itself after 3 minutes.
 - **Privacy:** the password is stored in `config.json` on the Pi and is visible to anyone who opens the dashboard on your network.
