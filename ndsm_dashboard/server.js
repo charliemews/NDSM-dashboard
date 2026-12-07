@@ -53,8 +53,8 @@ async function cached(key, ttlMs, fn) {
   return v;
 }
 
-async function getJSON(url, opts = {}) {
-  const res = await fetch(url, { ...opts, signal: AbortSignal.timeout(10000) });
+async function getJSON(url, { timeout = 10000, ...opts } = {}) {
+  const res = await fetch(url, { ...opts, signal: AbortSignal.timeout(timeout) });
   if (!res.ok) throw new Error(`${res.status} from ${new URL(url).host}`);
   return res.json();
 }
@@ -433,7 +433,11 @@ async function startMusic(i) {
   return playOn(b.players, b);
 }
 
-const svc = (p, body) => haFetch('/api/services/' + p, { method: 'POST', body: JSON.stringify(body) });
+// HA answers a service call only once it's done, and grouping or starting speakers through
+// Music Assistant can take longer than that. A call that times out has still been sent and
+// almost always goes through, so a slow answer isn't an error: the speakers' state shows the result.
+const svc = (p, body) => haFetch('/api/services/' + p, { method: 'POST', body: JSON.stringify(body), timeout: 45000 })
+  .catch((e) => { if (e.name === 'TimeoutError') { console.warn('slow answer from', p); return null; } throw e; });
 
 // Current group of a speaker as Music Assistant reports it (itself included), limited to speakers in "music".
 async function currentGroup(entity) {
@@ -930,7 +934,9 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === '/api/music/queue' && req.method === 'GET') return send(res, 200, await musicQueue(url.searchParams.get('entity') || ''));
     if (url.pathname === '/api/music/start' && req.method === 'POST') {
       const { i } = await readBody(req);
-      await startMusic(Number(i));
+      const b = musicStart[Number(i)];
+      if (!b) throw new Error('No such music button');
+      inBackground(() => startMusic(Number(i)));
       return send(res, 200, await homeState());
     }
     if (url.pathname === '/api/home/action' && req.method === 'POST') {

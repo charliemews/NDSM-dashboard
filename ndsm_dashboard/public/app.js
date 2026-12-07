@@ -1039,8 +1039,10 @@
         if (!r.ok) throw new Error(j.error || r.status);
         setError('Music', null);
         renderMusic(j.music);
+        // grouping and starting carry on in the background, so look again as they land
+        [1500, 4000, 8000, 15000].forEach((ms) => setTimeout(loadHome, ms));
       } catch (err) { setError('Music', err.message); }
-      st.classList.remove('busy');
+      setTimeout(() => st.classList.remove('busy'), 1500);
       return;
     }
     const b = e.target.closest('[data-ma]');
