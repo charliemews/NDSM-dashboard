@@ -655,6 +655,8 @@
   $('light-sheet').addEventListener('pointerup', endWheel);
   $('light-sheet').addEventListener('pointercancel', endWheel);
 
+  // the Home heading's fade shows only while tiles are scrolled under it
+  $('home-panel').addEventListener('scroll', (e) => e.currentTarget.classList.toggle('scrolled', e.currentTarget.scrollTop > 2), { passive: true });
   function closeSheet() { sheetEntity = null; $('light-sheet').hidden = true; }
 
   // ------------------------------------------------------------ blinds: press and hold for a position
