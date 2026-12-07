@@ -383,7 +383,7 @@
       alert: done && !dismissed[t.entity] ? { name: t.name, failed, icon: applianceIcon(t) } : null, extra, running };
   }
 
-  // Air purifier: a normal tile, tap to turn on/off, press and hold for its modes and air readings.
+  // Air purifier: tap to turn on/off, press and hold for its modes.
   // Philips allergen index: 1-3 good, 4-6 fair, 7-9 poor, 10-12 very poor.
   const PRESET_LABEL = { auto: 'Auto', sleep: 'Sleep', medium: 'Medium', turbo: 'Turbo', allergen: 'Allergen', pollution: 'Pollution' };
   const iaiLevel = (n) => (n <= 3 ? 'good' : n <= 6 ? 'fair' : n <= 9 ? 'poor' : 'very poor');
@@ -393,9 +393,11 @@
     return t.state === 'on' ? PRESET_LABEL[a.preset_mode] || (a.preset_mode ? String(a.preset_mode).replace(/^./, (c) => c.toUpperCase()) : 'On')
       : t.state === 'unavailable' ? 'Unavailable' : 'Off';
   }
+  // full width, with the air readings; the modes are under press and hold
   function purifierTile(t, base) {
-    const on = t.state === 'on', label = purMode(t);
-    return `<button class="tile adjustable${on ? ' on' : ''}${t.state === 'unavailable' ? ' unavailable' : ''}" ${base}>
+    const on = t.state === 'on', r = t.readings || {}, pm = purNum(r.pm25), iai = purNum(r.allergen);
+    const label = [purMode(t), pm != null ? `PM2.5 ${pm} ${r.pm25.unit || 'µg/m³'}` : '', iai != null ? `Allergen ${iai} · ${iaiLevel(iai)}` : ''].filter(Boolean).join(' · ');
+    return `<button class="tile wide-row adjustable${on ? ' on' : ''}${t.state === 'unavailable' ? ' unavailable' : ''}" ${base}>
       <div class="ic">${itemIcon(t)}</div><div><div class="nm">${esc(t.name)}</div><div class="st">${esc(label)}</div></div></button>`;
   }
   function openPurifier(t) {
