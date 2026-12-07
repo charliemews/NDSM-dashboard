@@ -681,3 +681,9 @@ html.modal-open, html.modal-open body { position: fixed; inset: 0; width: 100%; 
 .wash-pick { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
 .wash-h { border: 0; border-radius: 14px; padding: 8px 12px; font: inherit; font-size: 15px; font-weight: 700; background: var(--panel); color: var(--text); display: flex; flex-direction: column; align-items: center; line-height: 1.15; cursor: pointer; }
 .wash-h small { font-size: 11px; font-weight: 600; color: var(--muted); }
+
+/* washer: live countdown and progress */
+.cd { font-variant-numeric: tabular-nums; font-weight: 700; }
+.wash-prog { height: 4px; border-radius: 2px; background: rgba(255, 255, 255, .12); overflow: hidden; margin-top: 6px; width: 100%; min-width: 160px; }
+.wash-prog i { display: block; height: 100%; width: 0; background: var(--emerald); border-radius: 2px; }
+.wash-prog { min-width: 220px; }

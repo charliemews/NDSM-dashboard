@@ -179,6 +179,7 @@ The `icon` of a tile, speaker or music button is the name of a line icon:
 ```
 - **While it runs:** the tile shows the stage, the time left and when it'll be ready.
 - **`controls` (optional):** `{ "operation": "select.washer_operation", "remoteStart": "binary_sensor.washer_remote_start", "delayedEnd": "number.washer_delayed_end", "readyAt": "sensor.washer_delayed_end" }` adds **Start**, **Ready by…** (finish in 3–14 hours), **Pause/Resume** and **Cancel** to the tile. LG only accepts these after you press **Remote Start** on the machine, so the buttons appear only then. The programme is whatever is set on the machine.
+- **`totalEntity` (optional):** the programme's total time (e.g. `sensor.washer_total_time`), for a progress bar under the live countdown. The countdown itself comes from `remainingEntity` and ticks every second, wherever the wash was started.
 - **`doneEvent` (optional):** the LG washer shows `end` for under a minute before powering off, so the finished banner uses its "complete" event instead (an `event.` entity; `doneEventTypes` lists which event types mean finished). The banner stays until tapped, or for 8 hours.
 - **When the status matches `doneStates`:** the tile turns green and a "Washing machine is finished" banner appears. Tap the tile to clear it.
 
