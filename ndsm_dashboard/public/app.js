@@ -187,7 +187,7 @@
 
   async function loadHome() {
     if (homeBusy) return;
-    try { renderHome(await api('/api/home')); setError('Home', null); }
+    try { renderHome(await api('/api/home')); }
     catch (e) { setError('Home', e.message); }
   }
 
@@ -233,9 +233,8 @@
 
   function renderHome(h) {
     const alerts = [];
-    const mode = $('home-mode');
-    mode.textContent = h.mode === 'live' ? 'Home Assistant' : 'demo';
-    mode.className = 'badge' + (h.mode === 'live' ? '' : ' demo');
+    // not connected to Home Assistant: say so in the status line, like mock weather and ferries
+    setError('Home', h.mode === 'live' ? null : 'demo data');
     const tileHTML = (t) => {
       const kind = tileKind(t);
       const st = t.state;
@@ -284,7 +283,7 @@
   async function act(entity, action, value, el) {
     homeBusy = true;
     if (el) el.classList.add('busy');
-    try { renderHome(await api('/api/home/action', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ entity, action, value }) })); setError('Home', null); }
+    try { renderHome(await api('/api/home/action', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ entity, action, value }) })); }
     catch (e) { setError('Home', e.message); }
     finally { homeBusy = false; if (el) el.classList.remove('busy'); }
   }

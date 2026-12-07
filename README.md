@@ -107,9 +107,8 @@ The older approach, a ▶ button that runs an iPad Shortcut (`musicShortcuts`), 
 
 ## 6. Check it works
 
-- [ ] **Bottom right:** no red "mock data" or error lines.
-- [ ] **Home badge:** it says **Home Assistant**, not "demo".
-- [ ] **Ferries:** real departures from NDSM, with no "Ferries:" error at the top right.
+- [ ] **Bottom right:** no red "mock data", "demo data" or error lines.
+- [ ] **Ferries:** real departures from NDSM, with no "Ferries:" error at the bottom right.
 - [ ] **Rain chart:** "Buienradar" at its bottom right. "Open-Meteo" there means Buienradar didn't answer and the fallback is in use.
 - [ ] **Tiles:** each one switches the right device.
 - [ ] **KEF inputs:** compare them with the KEF's `source_list` in Developer tools → States. If aux has another name than `analog`/`aux`, add it to `sourceLabels` as "Record player".
@@ -219,12 +218,12 @@ On the iPad, the dashboard reloads by itself within 6 hours. To see the change i
 
 | What you see | What to do |
 |---|---|
-| Red text at the top right | It names the part that failed (Weather, Ferries or Home). The add-on **Log** has details. |
-| Home badge says "demo" | The add-on can't reach Home Assistant. Check the Log, and make sure `homeAssistant.token` is still `PASTE_…` (the add-on then uses HA's own access). |
+| Red text at the bottom right | It names the part that failed (Weather, Ferries or Home). The add-on **Log** has details. |
+| "Home: demo data" at the bottom of the Home tile | The add-on can't reach Home Assistant. Check the Log, and make sure `homeAssistant.token` is still `PASTE_…` (the add-on then uses HA's own access). |
 | Ferries: "fetch failed" or "OVapi has no stop for timing point …" | OVapi may be down, or the stop code changed. Look up the current code and set `ferry.timingPointCodes`. |
 | A tile says "unavailable" | The entity ID in `config.json` doesn't exist in HA, or the device is offline. |
 | A KEF or HomePod card is missing track info | Normal for AirPlay from a phone, or for physical inputs. |
-| The ▶ music button shows an error top right | Check the `players` are Music Assistant entities and the playlist name matches exactly. Try the same playlist from Music Assistant's own page. For `musicShortcuts` buttons, the Shortcut name must match `shortcut` exactly, including capitals. |
+| The ▶ music button shows an error bottom right | Check the `players` are Music Assistant entities and the playlist name matches exactly. Try the same playlist from Music Assistant's own page. For `musicShortcuts` buttons, the Shortcut name must match `shortcut` exactly, including capitals. |
 | Changes in `config.json` don't show | Restart the add-on, then reopen the dashboard on the iPad. |
 | The dashboard doesn't load at all | Check the add-on is running and read its **Log**. A typo in `config.json` stops it from starting. |
 
