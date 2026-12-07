@@ -7,7 +7,6 @@
     "lon": 4.892
   },
   "ferry": {
-    "stopNameMatch": "NDSM",
     "timingPointCodes": [],
     "lines": [
       "F7",

@@ -110,7 +110,7 @@ What to fill in:
 
 - [ ] **Top right:** no red "mock data" or error lines.
 - [ ] **Home badge:** it says **Home Assistant**, not "demo".
-- [ ] **Ferries:** real departures from NDSM. The add-on Log shows `Ferry timing points found: …`.
+- [ ] **Ferries:** real departures from NDSM, with no "Ferries:" error at the top right.
 - [ ] **Rain chart:** "Buienradar" at its bottom right. "Open-Meteo" there means Buienradar didn't answer and the fallback is in use.
 - [ ] **Tiles:** each one switches the right device.
 - [ ] **KEF inputs:** compare them with the KEF's `source_list` in Developer tools → States. If aux has another name than `analog`/`aux`, add it to `sourceLabels` as "Record player".
@@ -131,8 +131,7 @@ What to fill in:
 | `location` | `name`, `lat` and `lon` for weather and rain. Default: NDSM. |
 | `ferry.lines` | Order of the ferry lines on screen, e.g. `["F7", "F4"]`. |
 | `ferry.walkMinutes` | Your walk to the pier, for "Leave in N min". `0` hides it. |
-| `ferry.stopNameMatch` | The server finds the NDSM ferry stop by this name (default `NDSM`). |
-| `ferry.timingPointCodes` | Optional: pin the stop codes instead. The add-on Log lists the ones it found. |
+| `ferry.timingPointCodes` | OVapi stop code(s) of the ferry stop. Leave empty for the NDSM pier (`30009902`). |
 | `screensaver.idleMinutes` | Daytime screensaver after this many minutes without a touch. `0` turns it off. Default 10. |
 | `screensaver.nightStart` / `nightEnd` | When night mode applies (default 23:00–07:00). |
 | `screensaver.nightIdleMinutes` | Screensaver delay at night. Default 1. |
@@ -220,7 +219,7 @@ When the code changes on GitHub:
 |---|---|
 | Red text at the top right | It names the part that failed (Weather, Ferries or Home). The add-on **Log** has details. |
 | Home badge says "demo" | The add-on can't reach Home Assistant. Check the Log, and make sure `homeAssistant.token` is still `PASTE_…` (the add-on then uses HA's own access). |
-| Ferries: "No ferry stop matching … found" | OVapi may be down, or the stop name changed. Set `ferry.timingPointCodes` once you know the codes. |
+| Ferries: "fetch failed" or "OVapi has no stop for timing point …" | OVapi may be down, or the stop code changed. Look up the current code and set `ferry.timingPointCodes`. |
 | A tile says "unavailable" | The entity ID in `config.json` doesn't exist in HA, or the device is offline. |
 | A KEF or HomePod card is missing track info | Normal for AirPlay from a phone, or for physical inputs. |
 | The ▶ music button does nothing | The Shortcut name must match `shortcut` exactly, including capitals. |

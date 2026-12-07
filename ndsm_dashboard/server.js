@@ -72,39 +72,23 @@ function amsterdamToISO(local) {
 // ---------------------------------------------------------------- ferries (OVapi, GVB realtime)
 const OV = 'http://v0.ovapi.nl'; // OVapi's HTTPS certificate doesn't match its hostname
 
-// Finds the timing point codes of the ferry stop by walking GVB's boat lines,
-// unless config.ferry.timingPointCodes pins them. Cached for a day.
-async function ferryTimingPoints() {
+// OVapi timing point code(s) of the ferry stop. OVapi no longer lists GVB's
+// ferry lines or stops, so the stop can't be looked up by name; the NDSM pier
+// is 30009902. config.ferry.timingPointCodes overrides it.
+const NDSM_TIMING_POINTS = ['30009902'];
+function ferryTimingPoints() {
   const pinned = config.ferry?.timingPointCodes;
-  if (pinned && pinned.length) return pinned;
-  return cached('ferry-tpcs', 24 * 3600e3, async () => {
-    const stopRe = new RegExp(config.ferry?.stopNameMatch || 'NDSM', 'i');
-    const lines = await getJSON(`${OV}/line/`);
-    const boatLines = Object.entries(lines)
-      .filter(([, l]) => l.DataOwnerCode === 'GVB' && l.TransportType === 'BOAT')
-      .map(([id]) => id);
-    const codes = new Set();
-    for (const id of boatLines) {
-      try {
-        const detail = await getJSON(`${OV}/line/${id}`);
-        (function walk(o) {
-          if (!o || typeof o !== 'object') return;
-          if (o.TimingPointCode && stopRe.test(o.TimingPointName || '')) codes.add(String(o.TimingPointCode));
-          for (const v of Object.values(o)) walk(v);
-        })(detail);
-      } catch { /* one line failing is fine */ }
-    }
-    if (!codes.size) throw new Error('No ferry stop matching ' + stopRe + ' found on OVapi');
-    console.log('Ferry timing points found:', [...codes].join(', '));
-    return [...codes];
-  });
+  return (pinned && pinned.length ? pinned : NDSM_TIMING_POINTS).map(String);
 }
 
 async function ferries() {
   if (MOCK) return mockFerries();
   return cached('ferries', 25e3, async () => {
-    const tpcs = await ferryTimingPoints();
+    const tpcs = ferryTimingPoints();
     const data = await getJSON(`${OV}/tpc/${tpcs.join(',')}`);
+    if (!Object.values(data).some((tp) => tp && tp.Stop)) {
+      throw new Error(`OVapi has no stop for timing point ${tpcs.join(', ')}; check ferry.timingPointCodes`);
+    }
     const now = Date.now();
     const deps = [];
     const seen = new Set();
