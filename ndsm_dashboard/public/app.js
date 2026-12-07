@@ -953,20 +953,19 @@
     for (const [k, label] of Object.entries(FEEDS)) if (errors[k] && !/mock|demo/.test(errors[k])) out.push(card('offline', 'wifi-off', label, esc(errors[k])));
     return out;
   }
-  // The clock panel's notification button: a warning sign while anything is wrong (ferry disruption, a
-  // device offline, a printer problem, a feed down), an "i" for news (finished, rain soon). Tap for the list.
+  // The clock panel's warning button: only while something is wrong (ferry disruption, a device offline,
+  // a printer problem, a feed down). Tap for the list of just those; progress and news stay on the screensaver.
   let alertsOpen = false;
   function updateAlertBtn() {
-    const items = alertItems(), btn = $('alert-btn');
-    const news = items.filter((x) => x.cls !== 'running'), bad = news.some((x) => x.cls === 'warn' || x.cls === 'offline');
-    btn.hidden = !news.length;
-    btn.classList.toggle('bad', bad);
-    btn.innerHTML = icon(bad ? 'triangle-alert' : 'info') + (news.length > 1 ? `<b>${news.length}</b>` : '');
-    if (alertsOpen && !$('info-sheet').hidden) $('alerts-list').innerHTML = items.map((x) => x.html).join('') || '<div class="muted">Nothing to report</div>';
+    const warnings = alertItems().filter((x) => x.cls === 'warn' || x.cls === 'offline'), btn = $('alert-btn');
+    btn.hidden = !warnings.length;
+    btn.classList.add('bad');
+    btn.innerHTML = icon('triangle-alert') + (warnings.length > 1 ? `<b>${warnings.length}</b>` : '');
+    if (alertsOpen && !$('info-sheet').hidden) $('alerts-list').innerHTML = warnings.map((x) => x.html).join('') || '<div class="muted">All clear</div>';
   }
   $('alert-btn').addEventListener('click', () => {
     infoLine = null;
-    openInfo('<div class="is-head"><div class="is-title">Notifications</div></div><div class="s-alerts sheet-alerts" id="alerts-list"></div>');
+    openInfo('<div class="is-head"><div class="is-title">Warnings</div></div><div class="s-alerts sheet-alerts" id="alerts-list"></div>');
     alertsOpen = true;
     updateAlertBtn();
   });
