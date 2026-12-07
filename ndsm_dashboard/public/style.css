@@ -893,3 +893,6 @@ html.modal-open, html.modal-open body { position: fixed; inset: 0; width: 100%; 
 .pr-cam span { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 14px; }
 .pr-cam span[hidden] { display: none; }
 .pr-wide .pr-temps b { font-size: 22px; }
+/* screensaver: progress bar under a running appliance (printer, washer) */
+.s-alerts .a-bar { height: 4px; border-radius: 2px; background: rgba(239, 232, 220, .1); overflow: hidden; margin-top: 10px; width: 260px; max-width: 100%; }
+.s-alerts .a-bar i { display: block; height: 100%; background: #6fa88c; border-radius: 2px; }

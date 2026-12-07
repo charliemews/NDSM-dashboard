@@ -351,14 +351,15 @@
     if (!done && !idle && t.state !== 'reserved') {
       cls = ' on';
       label = (t.stateLabels || {})[t.state] || pretty(t.state);
-      // a 3D printer: percent done and layer x of y (the screensaver shows the percent, not the layers)
+      // a 3D printer: percent done and layer x of y (the screensaver shows a progress bar instead)
+      saverState = label;
       const pct = Number.isFinite(t.progress) ? Math.round(t.progress) : null;
       if (pct != null) label += ` · ${pct}%`;
-      saverState = label;
       if (t.layers && t.layers.every(Number.isFinite) && t.layers[1] > 0) label += ` · layer ${t.layers[0]} of ${t.layers[1]}`;
       // live countdown to the finish time (LG reports it as a timestamp), ticking every second
       const end = washEnd(t, left);
-      running = { name: t.name, state: saverState || label, end, icon: applianceIcon(t) };
+      const totalMin = remainingMinutes(t.total);
+      running = { name: t.name, state: saverState || label, end, icon: applianceIcon(t), pct, totalMs: totalMin ? totalMin * 60e3 : null };
       if (end) {
         const total = remainingMinutes(t.total);
         live = ` · <span class="cd" data-end="${end}"></span> · ready ${fmtTime(end)}` +
@@ -923,7 +924,8 @@
   // Screensaver notifications, beside the clock. Most important first: a finished washer, rain
   // that's about to start, ferry disruption, the washer's progress, then anything that's stopped working.
   function alertsHTML() {
-    const card = (cls, ic, title, sub) => `<div class="alert ${cls}">${icon(ic)}<div class="a-txt"><div class="a-t">${title}</div>${sub ? `<div class="a-s">${sub}</div>` : ''}</div></div>`;
+    const card = (cls, ic, title, sub, frac) => `<div class="alert ${cls}">${icon(ic)}<div class="a-txt"><div class="a-t">${title}</div>${sub ? `<div class="a-s">${sub}</div>` : ''}${
+      frac != null ? `<div class="a-bar"><i style="width:${Math.round(Math.min(1, Math.max(0, frac)) * 100)}%"></i></div>` : ''}</div></div>`;
     const out = homeAlerts.map((a) => a.warn ? card('warn', a.icon, esc(a.warn), esc(a.sub || '')) : a.failed ? card('warn', a.icon, `${esc(a.name)} failed`, '') : card('done', 'circle-check', `${esc(a.name)} is finished`, ''));
     const soon = rainSoon();
     if (soon) out.push(card('rain', 'umbrella', soon.title, soon.sub));
@@ -935,7 +937,9 @@
       const st = r.state === 'Pause' ? 'Paused' : r.state;
       const left = mins == null ? null : `${mins < 60 ? mins + ' min' : Math.floor(mins / 60) + ' h ' + String(mins % 60).padStart(2, '0') + ' min'} left`;
       const sub = [st !== 'Running' || !left ? st : '', left, r.end && 'ready ' + fmtTime(r.end)].filter(Boolean).join(' · ');
-      out.push(card('running', r.icon || 'washing-machine', esc(r.name), esc(sub)));
+      // how far along: the printer's own percent, else the washer's time elapsed out of its programme length
+      const frac = r.pct != null ? r.pct / 100 : r.end && r.totalMs ? 1 - (r.end - Date.now()) / r.totalMs : null;
+      out.push(card('running', r.icon || 'washing-machine', esc(r.name), esc(sub), frac));
     }
     // devices Home Assistant can't reach, once they've been gone 2 minutes (a quick reconnect isn't news)
     const off = Object.values(offlineSince).filter((o) => Date.now() - o.at >= 120e3).map((o) => o.name);
