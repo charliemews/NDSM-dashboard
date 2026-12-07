@@ -328,3 +328,5 @@ h2 .small, h2 .badge { font-family: -apple-system, BlinkMacSystemFont, "SF Pro T
 .ls-swatch { width: 40px; height: 40px; border-radius: 50%; border: 2px solid rgba(239, 232, 220, .25); }
 .ls-swatch:active { transform: scale(.9); }
 .ls-done { display: block; width: 100%; margin-top: 20px; height: 50px; border-radius: 16px; border: 0; background: var(--panel-2); color: var(--text); font: inherit; font-weight: 600; font-size: 16px; }
+button.start { border: 0; font-family: inherit; cursor: pointer; }
+.start.busy { opacity: .5; pointer-events: none; }

@@ -22,26 +22,32 @@
   },
   "music": [
     {
-      "entity": "media_player.kef_ls50_wireless_ii",
+      "entity": "media_player.ls50_wireless_ii",
       "name": "KEF",
-      "icon": "speaker"
+      "icon": "speaker",
+      "sourceEntity": "media_player.kef_ls50_wireless_ii"
     },
     {
-      "entity": "media_player.bathroom_homepod",
+      "entity": "media_player.bathroom",
       "name": "Bathroom",
       "icon": "bath"
     },
     {
-      "entity": "media_player.living_room_homepod",
+      "entity": "media_player.living_room",
       "name": "HomePod",
       "icon": "speaker",
       "secondary": true
     }
   ],
-  "musicShortcuts": [
+  "musicStart": [
     {
       "name": "Living room + Bathroom",
-      "shortcut": "Music Living room + Bathroom",
+      "media": "YOUR_PLAYLIST_NAME",
+      "players": [
+        "media_player.ls50_wireless_ii",
+        "media_player.bathroom"
+      ],
+      "volume": 0.3,
       "icon": "play"
     }
   ],

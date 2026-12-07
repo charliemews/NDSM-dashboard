@@ -507,12 +507,27 @@
 
   // Start music: run an iPad Shortcut (plays a playlist on chosen speakers) or open Apple Music.
   function startRow() {
-    const items = (cfg.musicShortcuts || []).map((m) =>
-      `<a class="start" href="shortcuts://run-shortcut?name=${encodeURIComponent(m.shortcut || m.name)}">${itemIcon({ icon: m.icon || 'play', entity: 'script.x' })} ${esc(m.name)}</a>`);
+    const items = (cfg.musicStart || []).map((m, i) =>
+      `<button class="start" data-start="${i}">${itemIcon({ icon: m.icon || 'play', entity: 'script.x' })} ${esc(m.name)}</button>`);
+    items.push(...(cfg.musicShortcuts || []).map((m) =>
+      `<a class="start" href="shortcuts://run-shortcut?name=${encodeURIComponent(m.shortcut || m.name)}">${itemIcon({ icon: m.icon || 'play', entity: 'script.x' })} ${esc(m.name)}</a>`));
     items.push('<a class="start ghost" href="music://">Open Apple Music</a>');
     return `<div class="starts">${items.join('')}</div>`;
   }
-  $('music').addEventListener('click', (e) => {
+  $('music').addEventListener('click', async (e) => {
+    const st = e.target.closest('[data-start]');
+    if (st) {
+      st.classList.add('busy');
+      try {
+        const r = await fetch('/api/music/start', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ i: Number(st.dataset.start) }) });
+        const j = await r.json();
+        if (!r.ok) throw new Error(j.error || r.status);
+        setError('Music', null);
+        renderMusic(j.music);
+      } catch (err) { setError('Music', err.message); }
+      st.classList.remove('busy');
+      return;
+    }
     const b = e.target.closest('[data-ma]');
     if (!b) return;
     const p = musicData.find((x) => x.entity === b.dataset.e);

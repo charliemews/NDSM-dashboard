@@ -215,9 +215,11 @@ if (IN_ADDON && !hasOwnToken) { ha.url = 'http://supervisor/core'; ha.token = pr
 const HA_LIVE = Boolean(ha.url && ha.token && !String(ha.token).startsWith('PASTE'));
 const tiles = config.tiles || [];
 const music = config.music || [];
-const allowed = new Set([...tiles.filter((t) => t.kind !== 'appliance').map((t) => t.entity), ...music.map((m) => m.entity)]);
+const musicStart = config.musicStart || [];
+const musicEntities = music.flatMap((m) => [m.entity, m.sourceEntity].filter(Boolean));
+const allowed = new Set([...tiles.filter((t) => t.kind !== 'appliance').map((t) => t.entity), ...musicEntities]);
 // entities the dashboard may read (appliance tiles also read a remaining-time sensor)
-const readable = new Set([...tiles.flatMap((t) => [t.entity, t.remainingEntity].filter(Boolean)), ...music.map((m) => m.entity)]);
+const readable = new Set([...tiles.flatMap((t) => [t.entity, t.remainingEntity].filter(Boolean)), ...musicEntities]);
 const demoStart = Date.now();
 const demoState = Object.fromEntries(tiles.map((t) => [t.entity, demoInitial(t)]));
 // demo: the first two speakers play the same song together (like KEF + Bathroom over AirPlay)
@@ -225,7 +227,8 @@ music.forEach((m, i) => {
   demoState[m.entity] = i < 2
     ? { state: 'playing', attributes: { media_title: 'Holocene', media_artist: 'Bon Iver', media_album_name: 'Bon Iver, Bon Iver', volume_level: i === 0 ? 0.35 : 0.25, is_volume_muted: false } }
     : { state: 'idle', attributes: { volume_level: 0.3, is_volume_muted: false } };
-  if (/kef/i.test(m.entity)) Object.assign(demoState[m.entity].attributes, { source: 'wifi', source_list: ['wifi', 'bluetooth', 'tv', 'optic', 'coaxial', 'analog'] });
+  if (m.sourceEntity) demoState[m.sourceEntity] = { state: 'on', attributes: {} };
+  if (/kef/i.test(m.sourceEntity || m.entity)) Object.assign(demoState[m.sourceEntity || m.entity].attributes, { source: 'wifi', source_list: ['wifi', 'bluetooth', 'tv', 'optic', 'coaxial', 'analog'] });
 });
 const artPaths = new Map(); // entity -> HA artwork path, for /api/art
 
@@ -289,12 +292,14 @@ async function homeState() {
     mode: HA_LIVE ? 'live' : 'demo',
     music: music.map((m) => {
       const a = states[m.entity]?.attributes || {};
+      // inputs can come from a separate entity (e.g. the KEF Connector while Music Assistant plays)
+      const src = m.sourceEntity ? states[m.sourceEntity]?.attributes || {} : a;
       if (a.entity_picture) artPaths.set(m.entity, a.entity_picture);
       return {
         ...m,
         state: states[m.entity]?.state ?? 'unavailable',
         title: a.media_title, artist: a.media_artist, album: a.media_album_name, app: a.app_name,
-        source: a.source, sources: a.source_list || [],
+        source: src.source, sources: src.source_list || [],
         volume: a.volume_level, muted: a.is_volume_muted,
         art: a.entity_picture ? `/api/art?entity=${encodeURIComponent(m.entity)}&v=${encodeURIComponent(a.media_title || '')}` : null,
       };
@@ -325,9 +330,38 @@ function lightSettings(v) {
   return out;
 }
 
+// Start music through Music Assistant: group the speakers, then play a playlist (or resume).
+async function startMusic(i) {
+  const b = musicStart[i];
+  if (!b) throw new Error('No such music button');
+  const players = b.players || [];
+  if (!players.length) throw new Error('Music button "' + b.name + '" has no players');
+  const [leader, ...rest] = players;
+  if (!HA_LIVE) {
+    for (const e of players) {
+      demoState[e] = demoState[e] || { state: 'idle', attributes: { volume_level: 0.3 } };
+      Object.assign(demoState[e], { state: 'playing' });
+      Object.assign(demoState[e].attributes, { media_title: b.media || 'Resumed', media_artist: 'Music Assistant' });
+      if (b.volume != null) demoState[e].attributes.volume_level = b.volume;
+    }
+    return;
+  }
+  const svc = (path, body) => haFetch('/api/services/' + path, { method: 'POST', body: JSON.stringify(body) });
+  // drop speakers from an earlier group that aren't part of this one
+  await svc('media_player/unjoin', { entity_id: leader }).catch(() => {});
+  if (rest.length) await svc('media_player/join', { entity_id: leader, group_members: rest });
+  if (b.volume != null) await svc('media_player/volume_set', { entity_id: players, volume_level: Number(b.volume) });
+  if (b.media) {
+    await svc('music_assistant/play_media', { entity_id: leader, media_id: b.media, media_type: b.type || 'playlist', enqueue: 'replace', ...(b.radio ? { radio_mode: true } : {}) });
+  } else {
+    await svc('media_player/media_play', { entity_id: leader });
+  }
+}
+
 // action: toggle | activate | open | close | lock | unlock | set_temperature (value) | light (settings)
 async function homeAction(entity, action, value) {
   if (!allowed.has(entity)) throw new Error('Entity not in config: ' + entity);
+  if (action === 'source') entity = music.find((m) => m.entity === entity)?.sourceEntity || entity;
   const domain = entity.split('.')[0];
   if (action === 'light') {
     if (domain !== 'light') throw new Error('Not a light: ' + entity);
@@ -471,7 +505,7 @@ async function readBody(req) {
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
   try {
-    if (url.pathname === '/api/config') return send(res, 200, { title: config.title, location: config.location, ferry: { lines: config.ferry?.lines || [], walkMinutes: config.ferry?.walkMinutes || 0 }, screensaver: config.screensaver || {}, musicShortcuts: config.musicShortcuts || [], share: sharePublic(), sourceLabels: config.sourceLabels || {} });
+    if (url.pathname === '/api/config') return send(res, 200, { title: config.title, location: config.location, ferry: { lines: config.ferry?.lines || [], walkMinutes: config.ferry?.walkMinutes || 0 }, screensaver: config.screensaver || {}, musicShortcuts: config.musicShortcuts || [], musicStart: musicStart.map((b) => ({ name: b.name, icon: b.icon })), share: sharePublic(), sourceLabels: config.sourceLabels || {} });
     if (url.pathname === '/api/qr') {
       const item = share[Number(url.searchParams.get('i'))];
       if (!item) return send(res, 404, { error: 'no such QR code' });
@@ -482,6 +516,11 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === '/api/weather') return send(res, 200, await weather());
     if (url.pathname === '/api/art') return albumArt(url.searchParams.get('entity'), res);
     if (url.pathname === '/api/home' && req.method === 'GET') return send(res, 200, await homeState());
+    if (url.pathname === '/api/music/start' && req.method === 'POST') {
+      const { i } = await readBody(req);
+      await startMusic(Number(i));
+      return send(res, 200, await homeState());
+    }
     if (url.pathname === '/api/home/action' && req.method === 'POST') {
       const { entity, action, value } = await readBody(req);
       await homeAction(entity, action, value);

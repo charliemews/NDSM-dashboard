@@ -13,7 +13,7 @@ A full-screen dashboard for a wall-mounted iPad, in three columns:
 - **Middle, music.**
   - **Speakers:** KEF and HomePods, with now playing, play/pause/skip and per-speaker volume. Speakers playing the same song merge into one card.
   - **KEF inputs:** Wi-Fi, TV, record player and the rest.
-  - **Start buttons:** each one starts music through an iPad Shortcut.
+  - **Start buttons:** each one groups the speakers and starts a playlist through Music Assistant.
 - **Right, home controls**, grouped by room with Living room first. This column also has the washing machine status, which shows a green banner when the wash is done.
 - **Top right buttons:**
   - A **QR code** guests scan to join the Wi-Fi.
@@ -94,13 +94,14 @@ What to fill in:
 - [ ] On the iPad, install the **Home Assistant** app from the App Store and log in to your HA. In iPad Settings → Home Assistant, allow **Background App Refresh**. This creates `sensor.<ipad name>_battery_level` in HA.
 - [ ] In HA: Settings → Automations → Create automation → ⋮ → **Edit in YAML**. Paste [`home-assistant/ipad-charging.yaml`](home-assistant/ipad-charging.yaml), replace the two entity IDs (battery sensor, Hue plug), and save.
 
-**Start-music button (Shortcuts).** Home Assistant can't start Apple Music, but an iPad Shortcut can, and the dashboard's ▶ button runs it:
-- [ ] On the wall iPad, open **Shortcuts** → **+**. Name it exactly as `shortcut` in `musicShortcuts` (the example is `Music Living room + Bathroom`).
-- [ ] Add **Set Playback Destination** → choose the **KEF**.
-- [ ] Add a second **Set Playback Destination**, tap *Set* to change it to **Add**, and choose the **Bathroom** HomePod.
-- [ ] Add **Play Music** and pick a playlist, or **Play** to resume. Optionally add **Set Volume**.
-- [ ] Tap the ▶ button on the dashboard once. iPadOS asks to allow opening Shortcuts; allow it. Afterwards, "◀ Home" at the top left brings you back.
-- [ ] Want more buttons, for other playlists or speakers? Make more Shortcuts and add them to `musicShortcuts`.
+**Start-music buttons (Music Assistant).** The ▶ buttons ask Home Assistant to group the speakers and play a playlist. Nothing opens on the iPad and there's no "allow" prompt. Set this up in Home Assistant:
+- [ ] Settings → **Apps** (called Add-ons in older versions) → store → install **Music Assistant** → Start on boot, Show in sidebar → **Start**.
+- [ ] In Music Assistant → Settings → Providers: add **Apple Music** (sign in) under Music, and **AirPlay** under Players.
+- [ ] In HA: Settings → Devices & services → add the **Music Assistant** integration (usually under "Discovered"). It creates a `media_player.…` for each speaker Music Assistant plays to.
+- [ ] Find those new entity IDs in Developer tools → States (they're the ones whose `mass_player_type` attribute is set). Use them in `music` and `musicStart`; see the [config reference](#config-reference).
+- [ ] Test once from Music Assistant's own page: play a playlist to the KEF with the Bathroom grouped to it, then pause. Both should play in sync and stop together.
+
+The older approach, a ▶ button that runs an iPad Shortcut (`musicShortcuts`), still works, but iPadOS asks for permission each time.
 
 **Dark screen at night (optional).** A web page can't change the screen brightness, so the night screensaver only goes nearly black. For a really dark screen:
 - [ ] Shortcuts → Automation → **+** → Time of Day 23:00 → **Run Immediately** → action **Set Brightness** 5%.
@@ -135,8 +136,9 @@ What to fill in:
 | `screensaver.idleMinutes` | Daytime screensaver after this many minutes without a touch. `0` turns it off. Default 10. |
 | `screensaver.nightStart` / `nightEnd` | When night mode applies (default 23:00–07:00). |
 | `screensaver.nightIdleMinutes` | Screensaver delay at night. Default 1. |
-| `music` | Speakers, in display order (main speaker first). Each has `entity`, `name` and `icon`. Add `"secondary": true` to show a speaker as a slim volume row unless it's playing. |
-| `musicShortcuts` | Start-music buttons: `{ "name": "button text", "shortcut": "exact Shortcut name", "icon": "play" }`. |
+| `music` | Speakers, in display order (main speaker first). Each has `entity`, `name` and `icon`. Use the **Music Assistant** entity, so the dashboard shows and controls what Music Assistant plays. For the KEF, add `"sourceEntity"` with the **KEF Connector** entity: the input picker (Wi-Fi, Aux/Record player…) uses that one. Add `"secondary": true` to show a speaker as a slim volume row unless it's playing. |
+| `musicStart` | Start-music buttons (Music Assistant): `{ "name": "Dinner", "media": "playlist name", "players": ["media_player.<kef>", "media_player.<bathroom>"], "volume": 0.3, "icon": "play" }`. The first player leads; the others join it. `media` is a playlist name as Music Assistant shows it (or a URI); leave it out to resume what was playing. Optional: `"type"` (`playlist`, `album`, `artist`, `track` or `radio`; default `playlist`) and `"radio": true` to keep playing similar music afterwards. |
+| `musicShortcuts` | Older alternative: buttons that run an iPad Shortcut, `{ "name": "button text", "shortcut": "exact Shortcut name", "icon": "play" }`. iPadOS asks for permission each time. |
 | `sourceLabels` | Friendly names for speaker inputs, e.g. `"analog": "Record player"`. Matching ignores upper and lower case. |
 | `share` | The Wi-Fi QR code: `{ "type": "wifi", "title": "Wi-Fi", "subtitle": "…", "ssid": "network name", "password": "…", "showPassword": true }`. Add `"hidden": true` for a hidden network. |
 | `roomOrder` | Order of the rooms in the Home column, e.g. `["Living room", "Kitchen", "Bedroom", "Bathroom", "Whole home"]`. Rooms not listed come after these; "Other" comes last. |
@@ -189,7 +191,7 @@ The `icon` of a tile, speaker or music button is the name of a line icon:
 - **Order:** speakers appear in the order of `music`.
 - **Playing together:** speakers playing the same song (KEF + Bathroom over AirPlay) merge into one card. It has one set of controls, sent to the first speaker in the group, and a volume slider per speaker.
 - **KEF inputs:** the KEF card has its input buttons. On a physical input like the record player, the card shows the input instead of track info.
-- **What Home Assistant can't do:** browse Apple Music or start a playlist. Use the ▶ Shortcut buttons, **Open Apple Music**, Siri or your phone. When music is AirPlayed from a phone, a HomePod sometimes reports less track info.
+- **Starting music:** the ▶ buttons go through Music Assistant, which plays Apple Music to the speakers over AirPlay. Music Assistant's Apple Music support is marked beta. If it acts up, use **Open Apple Music**, Siri or your phone. When music is AirPlayed from a phone, a HomePod sometimes reports less track info.
 
 **Screensaver and movie mode.**
 - **Daytime:** after `idleMinutes` without a touch, the screen shows a large clock, temperature, rain, the next boats and any alerts.
@@ -222,7 +224,7 @@ When the code changes on GitHub:
 | Ferries: "fetch failed" or "OVapi has no stop for timing point …" | OVapi may be down, or the stop code changed. Look up the current code and set `ferry.timingPointCodes`. |
 | A tile says "unavailable" | The entity ID in `config.json` doesn't exist in HA, or the device is offline. |
 | A KEF or HomePod card is missing track info | Normal for AirPlay from a phone, or for physical inputs. |
-| The ▶ music button does nothing | The Shortcut name must match `shortcut` exactly, including capitals. |
+| The ▶ music button shows an error top right | Check the `players` are Music Assistant entities and the playlist name matches exactly. Try the same playlist from Music Assistant's own page. For `musicShortcuts` buttons, the Shortcut name must match `shortcut` exactly, including capitals. |
 | Changes in `config.json` don't show | Restart the add-on, then reopen the dashboard on the iPad. |
 | The dashboard doesn't load at all | Check the add-on is running and read its **Log**. A typo in `config.json` stops it from starting. |
 
