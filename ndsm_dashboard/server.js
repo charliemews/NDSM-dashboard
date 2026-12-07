@@ -225,7 +225,8 @@ const demoState = Object.fromEntries(tiles.map((t) => [t.entity, demoInitial(t)]
 // demo: the first two speakers play the same song together (like KEF + Bathroom over AirPlay)
 music.forEach((m, i) => {
   demoState[m.entity] = i < 2
-    ? { state: 'playing', attributes: { media_title: 'Holocene', media_artist: 'Bon Iver', media_album_name: 'Bon Iver, Bon Iver', volume_level: i === 0 ? 0.35 : 0.25, is_volume_muted: false } }
+    ? { state: 'playing', attributes: { media_title: 'Holocene', media_artist: 'Bon Iver', media_album_name: 'Bon Iver, Bon Iver', volume_level: i === 0 ? 0.35 : 0.25, is_volume_muted: false,
+        group_members: music.slice(0, 2).map((x) => x.entity), media_duration: 336, media_position: 80, media_position_updated_at: new Date().toISOString() } }
     : { state: 'idle', attributes: { volume_level: 0.3, is_volume_muted: false } };
   if (m.sourceEntity) demoState[m.sourceEntity] = { state: 'on', attributes: {} };
   if (/kef/i.test(m.sourceEntity || m.entity)) Object.assign(demoState[m.sourceEntity || m.entity].attributes, { source: 'wifi', source_list: ['wifi', 'bluetooth', 'tv', 'optic', 'coaxial', 'analog'] });
@@ -290,6 +291,7 @@ async function homeState() {
   const areas = await haAreas();
   return {
     mode: HA_LIVE ? 'live' : 'demo',
+    musicError: musicError && Date.now() - musicError.at < 60e3 ? musicError.text : null,
     music: music.map((m) => {
       const a = states[m.entity]?.attributes || {};
       // inputs can come from a separate entity (e.g. the KEF Connector while Music Assistant plays)
@@ -301,6 +303,8 @@ async function homeState() {
         title: a.media_title, artist: a.media_artist, album: a.media_album_name, app: a.app_name,
         source: src.source, sources: src.source_list || [],
         volume: a.volume_level, muted: a.is_volume_muted,
+        group: (a.group_members || []).filter((e) => music.some((x) => x.entity === e)),
+        duration: a.media_duration, position: a.media_position, positionAt: a.media_position_updated_at,
         art: a.entity_picture ? `/api/art?entity=${encodeURIComponent(m.entity)}&v=${encodeURIComponent(a.media_title || '')}` : null,
       };
     }),
@@ -338,28 +342,87 @@ async function startMusic(i) {
   return playOn(b.players, b);
 }
 
-// Group the players (the first one leads) and play b.media of b.type, or resume when there's no media.
-async function playOn(players, b) {
+const svc = (p, body) => haFetch('/api/services/' + p, { method: 'POST', body: JSON.stringify(body) });
+
+// Current group of a speaker as Music Assistant reports it (itself included), limited to speakers in "music".
+async function currentGroup(entity) {
+  const s = await haFetch('/api/states/' + entity).catch(() => null);
+  const known = new Set(music.map((m) => m.entity));
+  const g = (s?.attributes?.group_members || []).filter((e) => known.has(e));
+  return g.length ? g : [entity];
+}
+
+// Make `players` one group led by players[0], touching only the speakers that change.
+async function setGroup(players) {
   const [leader, ...rest] = players;
+  const now = await currentGroup(leader);
+  const want = new Set(players);
+  // the leader of an existing group must stay its leader; if it isn't, start over
+  if (now.length > 1 && now[0] !== leader) await svc('media_player/unjoin', { entity_id: leader }).catch(() => {});
+  else for (const e of now) if (!want.has(e)) await svc('media_player/unjoin', { entity_id: e }).catch(() => {});
+  const add = rest.filter((e) => now[0] !== leader || !now.includes(e));
+  if (add.length) await svc('media_player/join', { entity_id: leader, group_members: add });
+}
+
+// Group the players (the first one leads) and play b.media of b.type, or resume when there's no media.
+// b.enqueue: replace (default) | next | add. Queueing leaves the group as it is.
+async function playOn(players, b) {
+  const [leader] = players;
+  const enqueue = ['next', 'add'].includes(b.enqueue) ? b.enqueue : 'replace';
   if (!HA_LIVE) {
+    if (enqueue !== 'replace') return;
     for (const e of players) {
       demoState[e] = demoState[e] || { state: 'idle', attributes: { volume_level: 0.3 } };
       Object.assign(demoState[e], { state: 'playing' });
-      Object.assign(demoState[e].attributes, { media_title: b.name || b.media || 'Resumed', media_artist: 'Music Assistant' });
+      Object.assign(demoState[e].attributes, { media_title: b.name || b.media || 'Resumed', media_artist: b.sub || 'Music Assistant',
+        group_members: players, media_duration: 200, media_position: 0, media_position_updated_at: new Date().toISOString() });
       if (b.volume != null) demoState[e].attributes.volume_level = b.volume;
     }
     return;
   }
-  const svc = (path, body) => haFetch('/api/services/' + path, { method: 'POST', body: JSON.stringify(body) });
-  // drop speakers from an earlier group that aren't part of this one
-  await svc('media_player/unjoin', { entity_id: leader }).catch(() => {});
-  if (rest.length) await svc('media_player/join', { entity_id: leader, group_members: rest });
-  if (b.volume != null) await svc('media_player/volume_set', { entity_id: players, volume_level: Number(b.volume) });
+  if (enqueue === 'replace') {
+    await setGroup(players);
+    if (b.volume != null) await svc('media_player/volume_set', { entity_id: players, volume_level: Number(b.volume) });
+  }
   if (b.media) {
-    await svc('music_assistant/play_media', { entity_id: leader, media_id: b.media, media_type: b.type || 'playlist', enqueue: 'replace', ...(b.radio ? { radio_mode: true } : {}) });
+    await svc('music_assistant/play_media', { entity_id: leader, media_id: b.media, media_type: b.type || 'playlist', enqueue, ...(b.radio ? { radio_mode: true } : {}) });
   } else {
     await svc('media_player/media_play', { entity_id: leader });
   }
+}
+
+// Add one speaker to the group led by `leader`, or take it out of its group.
+async function groupAction(leader, entity, join) {
+  const known = new Set(music.map((m) => m.entity));
+  if (!known.has(leader) || !known.has(entity)) throw new Error('Speaker not in config');
+  if (!HA_LIVE) {
+    const g = new Set(demoState[leader].attributes.group_members || [leader]);
+    if (join) { g.add(entity); Object.assign(demoState[entity], { state: demoState[leader].state }); Object.assign(demoState[entity].attributes, { media_title: demoState[leader].attributes.media_title, media_artist: demoState[leader].attributes.media_artist }); }
+    else { g.delete(entity); demoState[entity].state = 'idle'; demoState[entity].attributes = { volume_level: demoState[entity].attributes.volume_level }; }
+    for (const e of g) demoState[e].attributes.group_members = [...g];
+    return;
+  }
+  if (join) await svc('media_player/join', { entity_id: leader, group_members: [entity] });
+  else await svc('media_player/unjoin', { entity_id: entity });
+}
+
+// Now playing and up next from Music Assistant's queue for a speaker.
+async function musicQueue(entity) {
+  if (!music.some((m) => m.entity === entity)) throw new Error('Speaker not in config');
+  const pick = (q) => q && ({ name: q.media_item?.name || q.name, artist: (q.media_item?.artists || []).map((a) => a.name).join(', '),
+    image: typeof q.media_item?.image === 'string' && /^https:\/\//.test(q.media_item.image) ? q.media_item.image.replace(/\/\d+x\d+bb\./, '/600x600bb.') : null });
+  if (!HA_LIVE) return { current: null, next: { name: 'Next demo song', artist: 'Music Assistant', image: null }, items: 12, index: 0 };
+  const r = await haFetch('/api/services/music_assistant/get_queue?return_response', { method: 'POST', body: JSON.stringify({ entity_id: entity }) });
+  const q = Object.values(r.service_response || {})[0] || {};
+  return { current: pick(q.current_item), next: pick(q.next_item), items: q.items || 0, index: q.current_index ?? null, shuffle: !!q.shuffle_enabled };
+}
+
+// Play requests answer straight away; grouping and starting run in the background.
+// A failure shows up in the next /api/home as musicError.
+let musicError = null;
+function inBackground(job) {
+  musicError = null;
+  job().catch((e) => { musicError = { text: e.message, at: Date.now() }; console.error('music:', e.message); });
 }
 
 // ---------------------------------------------------------------- music: browse and play (Music Assistant)
@@ -424,7 +487,8 @@ async function musicPlay(body) {
   const uri = String(body.uri || '');
   if (!uri || uri.length > 300) throw new Error('Nothing to play');
   const type = MEDIA_TYPES.includes(body.type) ? body.type : 'track';
-  await playOn(players, { media: uri, type, name: body.name });
+  const enqueue = ['next', 'add'].includes(body.enqueue) ? body.enqueue : 'replace';
+  inBackground(() => playOn(players, { media: uri, type, name: body.name, sub: body.sub, enqueue }));
   remember({ name: String(body.name || '').slice(0, 200), uri, type, sub: String(body.sub || '').slice(0, 200),
     image: typeof body.image === 'string' && /^https:\/\//.test(body.image) ? body.image : null });
 }
@@ -490,8 +554,10 @@ async function homeAction(entity, action, value) {
 // Album art comes from Home Assistant and needs our credentials, so we pass it through.
 async function albumArt(entity, res) {
   const p = artPaths.get(entity);
-  if (!HA_LIVE || !p || !p.startsWith('/api/')) return send(res, 404, { error: 'no artwork' });
-  const r = await fetch(ha.url.replace(/\/$/, '') + p, { headers: { Authorization: `Bearer ${ha.token}` }, signal: AbortSignal.timeout(10000) });
+  // HA-internal paths need our token; Music Assistant gives full image URLs (its image proxy or the streaming service)
+  const internal = p && p.startsWith('/api/');
+  if (!HA_LIVE || !p || !(internal || /^https?:\/\//.test(p))) return send(res, 404, { error: 'no artwork' });
+  const r = await fetch(internal ? ha.url.replace(/\/$/, '') + p : p, { headers: internal ? { Authorization: `Bearer ${ha.token}` } : {}, signal: AbortSignal.timeout(10000) }).catch(() => ({ ok: false }));
   if (!r.ok) return send(res, 404, { error: 'no artwork' });
   res.writeHead(200, { 'Content-Type': r.headers.get('content-type') || 'image/jpeg', 'Cache-Control': 'max-age=3600' });
   res.end(Buffer.from(await r.arrayBuffer()));
@@ -590,8 +656,14 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === '/api/music/browse' && req.method === 'GET') return send(res, 200, await musicBrowse(url.searchParams.get('q') || ''));
     if (url.pathname === '/api/music/play' && req.method === 'POST') {
       await musicPlay(await readBody(req));
+      return send(res, 202, { ok: true });
+    }
+    if (url.pathname === '/api/music/group' && req.method === 'POST') {
+      const { leader, entity, join } = await readBody(req);
+      await groupAction(String(leader), String(entity), Boolean(join));
       return send(res, 200, await homeState());
     }
+    if (url.pathname === '/api/music/queue' && req.method === 'GET') return send(res, 200, await musicQueue(url.searchParams.get('entity') || ''));
     if (url.pathname === '/api/music/start' && req.method === 'POST') {
       const { i } = await readBody(req);
       await startMusic(Number(i));
