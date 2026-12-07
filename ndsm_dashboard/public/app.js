@@ -61,8 +61,9 @@
     95: ['Thunderstorm', 'cloud-lightning'], 96: ['Thunderstorm, hail', 'cloud-lightning'], 99: ['Thunderstorm, hail', 'cloud-lightning'],
   };
   const wmo = (code, isDay = 1) => { const w = WMO[code] || ['—', 'cloud']; return { text: w[0], icon: icon((!isDay && w[2]) || w[1]) }; };
+  // arrow pointing the way the wind blows (a south-westerly points north-east); the title still says where it comes from
+  const windArrow = (deg) => `<span class="wind-arrow" style="transform:rotate(${(deg + 180) % 360}deg)" title="from ${compass(deg)}">${icon('arrow-up')}</span>`;
   const compass = (deg) => ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round(deg / 45) % 8];
-  const beaufort = (kmh) => [1, 6, 12, 20, 29, 39, 50, 62, 75, 89, 103, 118].findIndex((v) => kmh < v) === -1 ? 12 : [1, 6, 12, 20, 29, 39, 50, 62, 75, 89, 103, 118].findIndex((v) => kmh < v);
 
   async function loadWeather() {
     try {
@@ -73,7 +74,7 @@
       $('w-temp').textContent = Math.round(c.temperature_2m) + '°';
       $('w-desc').textContent = `${now.text}, feels ${Math.round(c.apparent_temperature)}°`;
       $('w-details').innerHTML =
-        `Wind <b>${compass(c.wind_direction_10m)} ${beaufort(c.wind_speed_10m)}</b> · gusts <b>${Math.round(c.wind_gusts_10m)}</b> km/h · <b>${Math.round(w.today.min)}°/${Math.round(w.today.max)}°</b><br>` +
+        `${windArrow(c.wind_direction_10m)}<b>${Math.round(c.wind_speed_10m)}</b> km/h · gusts <b>${Math.round(c.wind_gusts_10m)}</b> · today <b>${Math.round(w.today.min)}–${Math.round(w.today.max)}°</b><br>` +
         `<span class="sun"><span class="sun-t">${icon('sunrise')}<b>${fmtTime(w.today.sunrise)}</b></span><span class="sun-t">${icon('sunset')}<b>${fmtTime(w.today.sunset)}</b></span></span>`;
       weatherData = w;
       renderRain(w.rain);
@@ -218,11 +219,11 @@
     if (last) {
       const leaveBy = new Date(new Date(last.expected).getTime() - walk * 60e3);
       banner = sure
-        ? `<div class="tt-last">${icon('moon')}<div><b>Last boat tonight: ${fmtTime(last.expected)}</b>${walk ? `<span>Leave home by ${fmtTime(leaveBy)} (${walk} min walk)</span>` : ''}</div></div>`
+        ? `<div class="tt-last">${icon('moon')}<div><b>Last boat tonight: ${fmtTime(last.expected)}</b>${walk ? `<span>Leave home by ${fmtTime(leaveBy)}</span>` : ''}</div></div>`
         : `<div class="tt-last unsure">${icon('clock')}<div><b>Last listed so far: ${fmtTime(last.expected)}</b><span>GVB only publishes a few hours ahead. The real last boat shows here later in the evening.</span></div></div>`;
     }
     return `<div class="is-head"><div class="is-title"><span class="line-badge ${esc(line)}">${esc(line)}</span>${esc(dest)}</div><button class="is-close">Close</button></div>
-      <div class="is-sub">From NDSM, the rest of tonight${walk ? ` · ${walk} min walk to the pier` : ''}</div>
+      <div class="is-sub">From NDSM, the rest of tonight</div>
       ${banner}
       ${cells ? `<div class="tt-grid">${cells}</div>` : '<div class="empty">No more boats in the feed tonight.</div>'}`;
   }
@@ -242,7 +243,7 @@
       return `<div class="wk-row">
         <div class="wk-day">${name}</div>
         <div class="wk-ic">${x.icon}</div>
-        <div class="wk-txt">${esc(x.text)}<span>${d.pop >= 10 ? `<i class="wk-rain">${d.pop}%${d.rain >= 0.1 ? ` · ${d.rain.toFixed(1)} mm` : ''}</i> · ` : ''}wind ${compass(d.windDir)} ${beaufort(d.wind)}${d.gusts >= 50 ? `, gusts ${Math.round(d.gusts)}` : ''}</span></div>
+        <div class="wk-txt">${esc(x.text)}<span>${d.pop >= 10 ? `<i class="wk-rain">${d.pop}%${d.rain >= 0.1 ? ` · ${d.rain.toFixed(1)} mm` : ''}</i> · ` : ''}<b class="wk-wind">${windArrow(d.windDir)}${Math.round(d.wind)} km/h${d.gusts >= 50 ? `, gusts ${Math.round(d.gusts)}` : ''}</b></span></div>
         <div class="wk-t lo">${Math.round(d.min)}°</div>
         <div class="wk-bar"><i style="left:${left}%;width:${Math.max(width, 4)}%"></i></div>
         <div class="wk-t">${Math.round(d.max)}°</div>

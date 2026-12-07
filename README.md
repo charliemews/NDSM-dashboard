@@ -9,7 +9,7 @@
 A full-screen dashboard for a wall-mounted iPad, laid out for the **iPad Pro 12.9" (3rd gen) in landscape** (1366 × 1024). Other screen sizes and portrait still work, with a more compact layout. Three columns:
 - **Left, three tiles: time and date, weather, ferries.**
   - **Time and date:** large, at the top.
-  - **Weather:** current conditions, sunrise and sunset, the next 6 hours, and rain for the next 2 hours in 5-minute steps. Tap it for the **7-day forecast**.
+  - **Weather:** current conditions, wind (an arrow shows which way it blows), today's low–high, sunrise and sunset, the next 6 hours, and rain for the next 2 hours in 5-minute steps. Tap it for the **7-day forecast**.
   - **Ferries:** live GVB departures from NDSM (F7 to Centraal, F4 to Pontsteiger): the next boat, "also in N min" for the one after, delays and disruption alerts. Tap a boat for **the rest of tonight's times**, with the **last boat** highlighted and when to leave home for it (`ferry.walkMinutes`). GVB only publishes a few hours ahead, so earlier in the day it says "last listed so far" until the real last boat appears.
 - **Middle, music.**
   - **Speakers:** KEF and HomePods, with now playing, play/pause/skip and per-speaker volume. Speakers playing the same song merge into one card.
@@ -131,7 +131,7 @@ The older approach, a ▶ button that runs an iPad Shortcut (`musicShortcuts`), 
 | `port` | Port the dashboard runs on. Leave it at 8080 for the add-on. |
 | `location` | `name`, `lat` and `lon` for weather and rain. Default: NDSM. |
 | `ferry.lines` | Order of the ferry lines on screen, e.g. `["F7", "F4"]`. |
-| `ferry.walkMinutes` | Your walk to the pier, for "Leave in N min". `0` hides it. |
+| `ferry.walkMinutes` | Your walk to the pier, for "Leave home by" on the last boat. `0` hides it. |
 | `ferry.timingPointCodes` | OVapi stop code(s) of the ferry stop. Leave empty for the NDSM pier (`30009902`). |
 | `screensaver.idleMinutes` | Screensaver after this many minutes without a touch. `0` turns it off. Default 10. |
 | `music` | Speakers, in display order (main speaker first). Each has `entity`, `name` and `icon`. Use the **Music Assistant** entity, so the dashboard shows and controls what Music Assistant plays. For the KEF, add `"sourceEntity"` with the **KEF Connector** entity: the input picker (Wi-Fi, Aux/Record player…) uses that one. Add `"secondary": true` to show a speaker as a slim volume row unless it's playing. |
