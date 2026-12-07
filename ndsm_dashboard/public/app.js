@@ -608,11 +608,15 @@
     try {
       const r = await api('/api/music/browse?q=' + encodeURIComponent(q));
       if (seq !== browseSeq) return; // a newer search is on its way
-      $('mb-results').innerHTML = r.sections.length ? r.sections.map((s) =>
+      const tile = (it) => `<button class="mb-tile" data-item="${esc(JSON.stringify(it))}">
+          ${it.image ? `<img src="${esc(it.image)}" alt="" loading="lazy">` : `<span class="mb-noart">${icon(it.label === 'Station' ? 'radio' : 'disc-3')}</span>`}
+          <span class="mb-name">${esc(it.name)}</span><span class="mb-sub">${esc(it.label || it.sub || TYPE_LABEL[it.type] || '')}</span></button>`;
+      $('mb-results').innerHTML = r.sections.length ? r.sections.map((s) => s.shelf
+        ? `<div class="mb-h">${esc(s.title)}</div><div class="mb-shelf">${s.items.map(tile).join('')}</div>` :
         `<div class="mb-h">${esc(s.title)}</div>` + s.items.map((it) =>
           `<button class="mb-item" data-item="${esc(JSON.stringify(it))}">
             ${it.image ? `<img src="${esc(it.image)}" alt="" loading="lazy">` : `<span class="mb-noart">${icon(it.type === 'artist' ? 'music' : 'disc-3')}</span>`}
-            <span class="mb-txt"><span class="mb-name">${esc(it.name)}</span><span class="mb-sub">${esc([TYPE_LABEL[it.type], it.sub].filter(Boolean).join(' · '))}</span></span>
+            <span class="mb-txt"><span class="mb-name">${esc(it.name)}</span><span class="mb-sub">${esc([it.label || TYPE_LABEL[it.type], it.sub].filter(Boolean).join(' · '))}</span></span>
             <span class="mb-add" data-queue role="button" aria-label="Add to queue">+</span>
             <span class="mb-play">${icon('play')}</span></button>`).join('')).join('')
         : `<div class="empty">${q ? 'Nothing found for “' + esc(q) + '”' : 'Search for an artist, album, playlist or song'}</div>`;

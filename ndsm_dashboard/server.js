@@ -464,11 +464,48 @@ async function maCall(service, data) {
 }
 
 const MEDIA_TYPES = ['artist', 'album', 'playlist', 'track', 'radio'];
+// artwork: a plain URL (Home Assistant's answers) or Music Assistant's metadata.images; Apple's CDN resizes by URL
+const itemImage = (i) => {
+  const url = typeof i.image === 'string' ? i.image
+    : (i.metadata?.images || []).find((x) => /^https:\/\//.test(x.path || '') && x.remotely_accessible !== false)?.path;
+  return url && /^https:\/\//.test(url) ? url.replace(/\/\d+x\d+(\w*)\.(jpg|jpeg|png|webp)$/, '/300x300$1.jpg') : null;
+};
 const slimItem = (i) => ({
   name: String(i.name || ''), uri: String(i.uri || ''), type: MEDIA_TYPES.includes(i.media_type) ? i.media_type : 'track',
   sub: (i.artists || []).map((a) => a.name).filter(Boolean).join(', '),
-  image: typeof i.image === 'string' && /^https:\/\//.test(i.image) ? i.image.replace(/\/\d+x\d+bb\./, '/160x160bb.') : null,
+  image: itemImage(i),
+  ...(/\/playlist\/ra\./.test(i.uri || '') ? { label: 'Station' } : {}),
 });
+const dedupe = (items) => { const seen = new Set(); return items.filter((i) => i.uri && !seen.has(i.uri) && seen.add(i.uri)); };
+
+// Music Assistant's own API, for what Home Assistant doesn't pass on: your Apple Music playlists,
+// stations and recently played. Needs "musicAssistant": { "url", "token" } in config.json.
+const maDirect = config.musicAssistant?.token && config.musicAssistant.token !== 'PASTE_TOKEN_HERE' ? config.musicAssistant : null;
+async function maApi(command, args) {
+  const r = await fetch(String(maDirect.url || 'http://homeassistant.local:8095').replace(/\/$/, '') + '/api', {
+    method: 'POST', signal: AbortSignal.timeout(20000),
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${maDirect.token}` },
+    body: JSON.stringify({ command, args: args || {}, message_id: 1 }),
+  });
+  if (r.status === 401) throw new Error('Music Assistant refused the token in config.json');
+  if (!r.ok) throw new Error(`Music Assistant: ${r.status} ${(await r.text()).slice(0, 120)}`);
+  return r.json();
+}
+// Apple Music shelves for Browse; cached for a couple of minutes (Apple rate-limits Music Assistant).
+function appleShelves() {
+  return cached('apple-shelves', 2 * 60e3, async () => {
+    const am = (await maApi('providers')).find((p) => p.domain === 'apple_music');
+    if (!am) return [];
+    const get = (p) => maApi('music/browse', { path: `${am.instance_id}://${p}` }).catch(() => []);
+    const [played, forYou, stations, lists] = await Promise.all(['recommendations/recently_played', 'recommendations/stations_for_you', 'stations', 'playlists'].map(get));
+    const items = (l) => (Array.isArray(l) ? l : []).filter((i) => i.is_playable && i.media_type !== 'folder').map(slimItem);
+    return [
+      { title: 'Apple Music recently played', items: dedupe(items(played)).slice(0, 20) },
+      { title: 'Stations', items: dedupe([...items(forYou), ...items(stations)]) },
+      { title: 'Your playlists', items: dedupe(items(lists)) },
+    ];
+  });
+}
 
 // What was started from the dashboard, newest first. Kept next to config.json so it survives restarts and updates.
 const RECENT_PATH = path.join(path.dirname(CONFIG_PATH), 'recent.json');
@@ -483,13 +520,24 @@ async function musicBrowse(q) {
   q = q.trim().slice(0, 100);
   if (!HA_LIVE) {
     const demo = ['Holocene', 'Folded', 'Afro-Soul Mix'].map((name, i) => ({ name, uri: 'demo://' + i, type: ['track', 'track', 'playlist'][i], sub: ['Bon Iver', 'Kehlani', ''][i], image: null }));
-    return { sections: q ? [{ title: 'Results', items: demo.filter((d) => d.name.toLowerCase().includes(q.toLowerCase())) }] : [{ title: 'Recently played', items: recent }, { title: 'Playlists', items: demo.slice(2) }] };
+    const tiles = (names, label) => names.map((name, i) => ({ name, uri: `demo://${label}/${i}`, type: 'playlist', sub: '', image: null, ...(label === 'st' ? { label: 'Station' } : {}) }));
+    return { sections: q ? [{ title: 'Results', items: demo.filter((d) => d.name.toLowerCase().includes(q.toLowerCase())) }]
+      : [{ title: 'Recently played', items: recent, shelf: true },
+        { title: 'Stations', items: tiles(['Your Station', 'Discovery Station', 'Kehlani & Similar Artists', 'Sampha & Similar Artists', 'Olivia Dean & Similar Artists'], 'st'), shelf: true },
+        { title: 'Your playlists', items: tiles(['Chill Vibes', 'Favourite Songs', 'Full DJ Sets', 'Naughties RnB', 'My Shazam Tracks', 'April 2026'], 'pl'), shelf: true }].filter((s) => s.items.length) };
   }
   if (!q) {
+    // played from the dashboard first, then Apple Music's own recently played, stations and your playlists
+    const apple = maDirect ? await appleShelves().catch((e) => { console.error('Apple Music shelves:', e.message); return null; }) : null;
+    if (apple) {
+      const [played, ...rest] = apple;
+      return { sections: [{ title: 'Recently played', items: dedupe([...recent, ...played.items]).slice(0, 20) }, ...rest]
+        .map((s) => ({ ...s, shelf: true })).filter((s) => s.items.length) };
+    }
     const lib = await maCall('get_library', { media_type: 'playlist', limit: 24 }).catch(() => ({}));
     return { sections: [
-      { title: 'Recently played', items: recent },
-      { title: 'Your playlists', items: (lib.items || []).map(slimItem) },
+      { title: 'Recently played', items: recent, shelf: true },
+      { title: 'Your playlists', items: (lib.items || []).map(slimItem), shelf: true },
     ].filter((s) => s.items.length) };
   }
   const r = await maCall('search', { name: q, media_type: ['artist', 'album', 'playlist', 'track'], limit: 6 });
