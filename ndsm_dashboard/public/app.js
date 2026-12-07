@@ -278,6 +278,7 @@
     homeAlerts = alerts;
     renderAlerts();
     renderMusic(h.music || []);
+    if (h.musicError) setError('Music', h.musicError);
     if (sheetEntity) updateSheetHead();
   }
 
@@ -456,22 +457,61 @@
     if (!p.sources || p.sources.length < 2) return '';
     return `<div class="sources">${p.sources.map((src) => `<button data-ma="source" data-src="${esc(src)}" data-e="${esc(p.entity)}" class="${src === p.source ? 'active' : ''}">${esc(srcLabel(src))}</button>`).join('')}</div>`;
   }
-  function nowPlayingCard(members) {
-    const p = members[0]; // commands go to the first (main) speaker of the group
-    const names = members.map((m) => m.name).join(' + ');
-    // music icon behind the artwork; if the artwork fails to load it just disappears
-    const art = `<div class="art">${icon('music')}${p.art ? `<img src="${esc(p.art)}" alt="" onerror="this.remove()">` : ''}</div>`;
-    return `<div class="player${p.state === 'playing' ? ' playing' : ''}">
-      <div class="p-head"><b>${itemIcon(p)} ${esc(names)}</b><span>${esc(STATUS[p.state] || p.state)}${p.app ? ' · ' + esc(p.app) : ''}</span></div>
-      <div class="np">${art}<div><div class="title">${esc(p.title)}</div><div class="artist">${esc(p.artist || '')}</div></div></div>
+  // Now playing: big artwork, title, progress, controls, up next, and the speakers in the group
+  // (tap a speaker to add it to or take it out of the group).
+  const queueInfo = {}; // leader entity -> { current, next, items } from Music Assistant
+  const fmtDur = (s) => (s == null || !isFinite(s) ? '' : `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`);
+  function nowPlayingCard(members, opt = {}) {
+    const p = members[0]; // commands go to the leader (first speaker of the group)
+    const q = opt.starting ? null : queueInfo[p.entity];
+    const artUrl = opt.image || (q && q.current && q.current.name === p.title && q.current.image) || p.art;
+    const art = `<div class="np-art">${icon('music')}${artUrl ? `<img src="${esc(artUrl)}" alt="" onerror="this.remove()">` : ''}</div>`;
+    const status = opt.starting ? 'Starting…' : STATUS[p.state] || p.state;
+    const inGroup = new Set(members.map((m) => m.entity));
+    const chips = musicData.map((m) => {
+      const on = inGroup.has(m.entity), lead = m.entity === p.entity;
+      return `<button class="np-chip${on ? ' on' : ''}${lead ? ' lead' : ''}" ${lead || opt.starting ? 'disabled' : ''} data-group="${on ? 'leave' : 'join'}" data-lead="${esc(p.entity)}" data-e="${esc(m.entity)}">${on ? icon('speaker') : '+'} ${esc(m.name)}</button>`;
+    }).join('');
+    const progress = !opt.starting && p.duration ? `<div class="np-prog"><div class="np-bar" data-dur="${p.duration}" data-pos="${p.position ?? 0}" data-at="${esc(p.positionAt || '')}" data-playing="${p.state === 'playing' ? 1 : 0}"><i></i></div>
+        <div class="np-times"><span class="np-el"></span><span>${fmtDur(p.duration)}</span></div></div>` : '';
+    const upNext = q && q.next ? `<div class="np-next"><span>Up next</span> ${esc(q.next.name)}${q.next.artist ? ' · ' + esc(q.next.artist) : ''}</div>` : '';
+    return `<div class="player np2${p.state === 'playing' || opt.starting ? ' playing' : ''}${opt.starting ? ' starting' : ''}">
+      <div class="np-top">${art}<div class="np-main">
+        <div class="np-status">${esc(status)} · ${esc(members.map((m) => m.name).join(' + '))}</div>
+        <div class="title">${esc(p.title || '')}</div><div class="artist">${esc([p.artist, p.album].filter(Boolean).join(' · '))}</div>
+        ${progress}</div></div>
       <div class="controls">
-        <button data-ma="previous" data-e="${esc(p.entity)}" aria-label="Previous">${icon('skip-back')}</button>
-        <button class="main" data-ma="play_pause" data-e="${esc(p.entity)}" aria-label="Play or pause">${icon(p.state === 'playing' ? 'pause' : 'play')}</button>
-        <button data-ma="next" data-e="${esc(p.entity)}" aria-label="Next">${icon('skip-forward')}</button>
+        <button data-ma="previous" data-e="${esc(p.entity)}" aria-label="Previous" ${opt.starting ? 'disabled' : ''}>${icon('skip-back')}</button>
+        <button class="main" data-ma="play_pause" data-e="${esc(p.entity)}" aria-label="Play or pause" ${opt.starting ? 'disabled' : ''}>${opt.starting ? '<span class="spin"></span>' : icon(p.state === 'playing' ? 'pause' : 'play')}</button>
+        <button data-ma="next" data-e="${esc(p.entity)}" aria-label="Next" ${opt.starting ? 'disabled' : ''}>${icon('skip-forward')}</button>
       </div>
+      ${upNext}
+      <div class="np-chips">${chips}</div>
       ${members.map((m) => volRow(m, members.length > 1)).join('')}
       ${members.map(srcRow).join('')}</div>`;
   }
+  // progress bars tick locally between refreshes
+  setInterval(() => {
+    for (const b of document.querySelectorAll('.np-bar')) {
+      const dur = Number(b.dataset.dur), at = Date.parse(b.dataset.at);
+      let pos = Number(b.dataset.pos) + (b.dataset.playing === '1' && at ? (Date.now() - at) / 1000 : 0);
+      pos = Math.min(dur, Math.max(0, pos));
+      b.firstElementChild.style.width = (dur ? (pos / dur) * 100 : 0) + '%';
+      const el = b.parentElement.querySelector('.np-el'); if (el) el.textContent = fmtDur(pos);
+    }
+  }, 1000);
+  // Up next comes from Music Assistant's queue; fetched for each playing group, refreshed when the song changes.
+  const queueFetched = {};
+  async function refreshQueue(leader, title) {
+    const key = leader + '|' + title;
+    if (queueFetched[leader] === key) return;
+    queueFetched[leader] = key;
+    try { queueInfo[leader] = await api('/api/music/queue?entity=' + encodeURIComponent(leader)); renderMusic(musicData); }
+    catch { delete queueFetched[leader]; }
+  }
+
+  // Tapping play in Browse shows the card straight away; the real state takes over once the speakers report it.
+  let pendingPlay = null;
   function idleCard(p) {
     return `<div class="player compact${onInput(p) ? ' on-input' : ''}"><div class="p-head"><b>${itemIcon(p)} ${esc(p.name)}</b>
       <span>${esc(onInput(p) ? srcLabel(p.source) : STATUS[p.state] || p.state)}</span></div>${volRow(p)}${srcRow(p)}</div>`;
@@ -484,20 +524,34 @@
     musicData = players;
     if (dragging) return; // don't yank the slider out from under a finger
     if (!players.length) { $('music').innerHTML = '<div class="empty">Add speakers under "music" in config.json.</div>'; return; }
-    const groups = new Map(); // same track -> one card
-    for (const p of players.filter(isActive)) {
-      const k = `${p.title}|${p.artist || ''}`;
-      if (!groups.has(k)) groups.set(k, []);
-      groups.get(k).push(p);
-    }
+    const byId = Object.fromEntries(players.map((p) => [p.entity, p]));
     const done = new Set();
     const cards = [];
+    // a play that's still starting: show it right away on the chosen speakers
+    if (pendingPlay) {
+      const lead = byId[pendingPlay.players[0]];
+      const started = lead && lead.state === 'playing' && lead.title && (lead.title !== pendingPlay.prevTitle || lead.title === pendingPlay.item.name);
+      if (started || Date.now() > pendingPlay.until) pendingPlay = null;
+      else {
+        const members = pendingPlay.players.map((e) => byId[e]).filter(Boolean)
+          .map((m, i) => (i === 0 ? { ...m, title: pendingPlay.item.name, artist: pendingPlay.item.sub, album: '' } : m));
+        members.forEach((m) => done.add(m.entity));
+        cards.push(nowPlayingCard(members, { starting: true, image: pendingPlay.item.image }));
+      }
+    }
+    // groups: Music Assistant's group_members (leader first); otherwise speakers playing the same song
+    const groupOf = (p) => {
+      if (p.group && p.group.length > 1 && p.group.includes(p.entity)) return p.group.map((e) => byId[e]).filter((m) => m && !done.has(m.entity));
+      return players.filter((x) => !done.has(x.entity) && isActive(x) && x.title === p.title && (x.artist || '') === (p.artist || '') && !(x.group && x.group.length > 1));
+    };
     for (const p of players) {
       if (done.has(p.entity)) continue;
       if (isActive(p)) {
-        const members = groups.get(`${p.title}|${p.artist || ''}`);
+        const members = groupOf(p);
+        if (!members.length) members.push(p);
         members.forEach((m) => done.add(m.entity));
         cards.push(nowPlayingCard(members));
+        refreshQueue(members[0].entity, members[0].title);
       } else {
         done.add(p.entity);
         cards.push(p.secondary ? slimRow(p) : idleCard(p));
@@ -546,6 +600,7 @@
           `<button class="mb-item" data-item="${esc(JSON.stringify(it))}">
             ${it.image ? `<img src="${esc(it.image)}" alt="" loading="lazy">` : `<span class="mb-noart">${icon(it.type === 'artist' ? 'music' : 'disc-3')}</span>`}
             <span class="mb-txt"><span class="mb-name">${esc(it.name)}</span><span class="mb-sub">${esc([TYPE_LABEL[it.type], it.sub].filter(Boolean).join(' · '))}</span></span>
+            <span class="mb-add" data-queue role="button" aria-label="Add to queue">+</span>
             <span class="mb-play">${icon('play')}</span></button>`).join('')).join('')
         : `<div class="empty">${q ? 'Nothing found for “' + esc(q) + '”' : 'Search for an artist, album, playlist or song'}</div>`;
     } catch (e) {
@@ -569,22 +624,54 @@
     }
     const row = e.target.closest('[data-item]');
     if (!row) return;
-    const players = [...$('mb-speakers').querySelectorAll('.mb-chip.on')].map((c) => c.dataset.sp);
-    if (!players.length) return setError('Music', 'Pick a speaker first');
-    row.classList.add('busy');
+    const item = JSON.parse(row.dataset.item);
+    const chosen = [...$('mb-speakers').querySelectorAll('.mb-chip.on')].map((c) => c.dataset.sp);
+    if (e.target.closest('[data-queue]')) {
+      // add to the queue of whatever is playing on the chosen speakers (else the first chosen speaker)
+      const playing = musicData.find((m) => chosen.includes(m.entity) && isActive(m));
+      const lead = playing ? (playing.group && playing.group.length > 1 ? playing.group[0] : playing.entity) : chosen[0];
+      if (!lead) return toast('Pick a speaker first');
+      toast(`Added “${item.name}” to the queue`);
+      postMusic({ ...item, players: [lead], enqueue: 'add' }).then(() => { delete queueFetched[lead]; loadHome(); });
+      return;
+    }
+    if (!chosen.length) return toast('Pick a speaker first');
+    // show it as playing right away; the request runs in the background
+    const lead = musicData.find((m) => m.entity === chosen[0]);
+    pendingPlay = { item, players: chosen, prevTitle: lead && lead.title, until: Date.now() + 25000 };
+    closeBrowse();
+    renderMusic(musicData);
+    postMusic({ ...item, players: chosen }).then(() => { [1500, 4000, 8000].forEach((ms) => setTimeout(loadHome, ms)); });
+  });
+  async function postMusic(body) {
     try {
-      const r = await fetch('/api/music/play', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...JSON.parse(row.dataset.item), players }) });
+      const r = await fetch('/api/music/play', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
       const j = await r.json();
       if (!r.ok) throw new Error(j.error || r.status);
       setError('Music', null);
-      renderMusic(j.music);
-      closeBrowse();
-    } catch (err) { setError('Music', err.message); row.classList.remove('busy'); }
-  });
+    } catch (err) { pendingPlay = null; setError('Music', err.message); renderMusic(musicData); }
+  }
+  let toastTimer = null;
+  function toast(text) {
+    $('toast').textContent = text; $('toast').hidden = false;
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => { $('toast').hidden = true; }, 2500);
+  }
 
   $('music').addEventListener('click', async (e) => {
     if (e.target.closest('[data-browse]')) return openBrowse();
+    const g = e.target.closest('[data-group]');
+    if (g) {
+      // add a speaker to this group, or take it out; the chip flips straight away
+      const join = g.dataset.group === 'join';
+      g.classList.toggle('on', join); g.classList.add('busy');
+      try {
+        renderMusic((await api('/api/music/group', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ leader: g.dataset.lead, entity: g.dataset.e, join }) })).music);
+        setError('Music', null);
+        setTimeout(loadHome, 2500);
+      } catch (err) { setError('Music', err.message); loadHome(); }
+      return;
+    }
     const st = e.target.closest('[data-start]');
     if (st) {
       st.classList.add('busy');
