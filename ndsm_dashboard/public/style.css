@@ -813,5 +813,5 @@ html.modal-open, html.modal-open body { position: fixed; inset: 0; width: 100%; 
 .sg-row + .sg-row { border-top: 1px dashed var(--edge); }
 .sg-btn { font-weight: 700; font-size: 16px; }
 .sg-acts { display: grid; gap: 4px; font-size: 16px; line-height: 1.35; }
-.sg-acts > div { display: grid; grid-template-columns: 136px 1fr; gap: 10px; align-items: baseline; }
-.sg-acts b { color: var(--muted); font-weight: 600; font-size: 14px; text-transform: uppercase; letter-spacing: .04em; }
+.sg-acts > div { display: grid; grid-template-columns: 150px 1fr; gap: 18px; align-items: baseline; }
+.sg-acts b { color: var(--muted); font-weight: 600; font-size: 13px; text-transform: uppercase; letter-spacing: .03em; white-space: nowrap; }
