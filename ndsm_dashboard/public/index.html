@@ -40,6 +40,7 @@
         <h2>Ferries <span class="muted small" id="ferry-updated"></span></h2>
         <div id="ferry-alerts"></div>
         <div id="ferries"></div>
+        <div class="f-hint">Tap a boat for tonight's times and the last boat</div>
       </section>
     </div>
 
@@ -96,6 +97,11 @@
   </div>
 
   <div id="toast" class="toast" hidden></div>
+
+  <!-- info sheet: ferry timetable (tap a ferry) or 7-day forecast (tap the weather). Tap outside or Close. -->
+  <div id="info-sheet" hidden>
+    <div class="is-card" id="info-card"></div>
+  </div>
 
   <!-- light panel: press and hold a dimmable light tile. Tap outside or Done to close. -->
   <div id="light-sheet" hidden>

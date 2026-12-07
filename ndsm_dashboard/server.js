@@ -120,7 +120,8 @@ async function ferries() {
       }
     }
     deps.sort((a, b) => a.expected.localeCompare(b.expected));
-    return { updated: new Date().toISOString(), departures: deps.slice(0, 30), alerts: [...messages.values(), ...derivedAlerts(deps)] };
+    // everything OVapi gives (the timetable sheet shows the rest of the night), not just the next few
+    return { updated: new Date().toISOString(), departures: deps, alerts: [...messages.values(), ...derivedAlerts(deps)] };
   });
 }
 
@@ -151,11 +152,11 @@ async function weather() {
       latitude: lat, longitude: lon, timezone: TZ,
       current: 'temperature_2m,apparent_temperature,weather_code,is_day,wind_speed_10m,wind_direction_10m,wind_gusts_10m,precipitation,relative_humidity_2m',
       hourly: 'temperature_2m,precipitation_probability,precipitation,weather_code,is_day',
-      daily: 'temperature_2m_max,temperature_2m_min,sunrise,sunset',
+      daily: 'weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,precipitation_probability_max,precipitation_sum,wind_speed_10m_max,wind_gusts_10m_max,wind_direction_10m_dominant',
       minutely_15: 'precipitation',
       forecast_minutely_15: '8',
       forecast_hours: '13',
-      forecast_days: '1',
+      forecast_days: '7',
       wind_speed_unit: 'kmh',
     });
     const w = await getJSON(`https://api.open-meteo.com/v1/forecast?${q}`);
@@ -180,6 +181,13 @@ async function weather() {
         max: w.daily.temperature_2m_max[0], min: w.daily.temperature_2m_min[0],
         sunrise: amsterdamToISO(w.daily.sunrise[0] + ':00'), sunset: amsterdamToISO(w.daily.sunset[0] + ':00'),
       },
+      // 7-day forecast, for the sheet behind the weather tile
+      days: w.daily.time.map((d, i) => ({
+        date: d, code: w.daily.weather_code[i], max: w.daily.temperature_2m_max[i], min: w.daily.temperature_2m_min[i],
+        pop: w.daily.precipitation_probability_max[i], rain: w.daily.precipitation_sum[i],
+        wind: w.daily.wind_speed_10m_max[i], gusts: w.daily.wind_gusts_10m_max[i], windDir: w.daily.wind_direction_10m_dominant[i],
+        sunrise: amsterdamToISO(w.daily.sunrise[i] + ':00'), sunset: amsterdamToISO(w.daily.sunset[i] + ':00'),
+      })),
       rain,
     };
   });
@@ -222,9 +230,9 @@ const allowed = new Set([...tiles.filter((t) => t.kind !== 'appliance').map((t) 
 const readable = new Set([...tiles.flatMap((t) => [t.entity, t.remainingEntity].filter(Boolean)), ...musicEntities]);
 const demoStart = Date.now();
 const demoState = Object.fromEntries(tiles.map((t) => [t.entity, demoInitial(t)]));
-// demo: the first two speakers play the same song together (like KEF + Bathroom over AirPlay)
+// demo: the first two speakers play the same song together (like KEF + Bathroom over AirPlay); DEMO_MUSIC_IDLE=1 starts with nothing playing
 music.forEach((m, i) => {
-  demoState[m.entity] = i < 2
+  demoState[m.entity] = i < 2 && !process.env.DEMO_MUSIC_IDLE
     ? { state: 'playing', attributes: { media_title: 'Holocene', media_artist: 'Bon Iver', media_album_name: 'Bon Iver, Bon Iver', volume_level: i === 0 ? 0.35 : 0.25, is_volume_muted: false,
         group_members: music.slice(0, 2).map((x) => x.entity), media_duration: 336, media_position: 80, media_position_updated_at: new Date().toISOString() } }
     : { state: 'idle', attributes: { volume_level: 0.3, is_volume_muted: false } };
@@ -587,8 +595,12 @@ async function albumArt(entity, res) {
 function mockFerries() {
   const now = Date.now();
   const deps = [];
+  // until about half past midnight, like a real evening, so the timetable sheet has a last boat
+  const local = new Date(new Date().toLocaleString('en-US', { timeZone: TZ }));
+  const toEnd = (24 - local.getHours()) * 60 - local.getMinutes() + 30;
+  const horizon = Number(process.env.MOCK_FERRY_MINUTES) || (toEnd > 0 && toEnd < 20 * 60 ? toEnd : 90);
   const add = (line, destination, firstMin, every) => {
-    for (let m = firstMin; m < 90; m += every) {
+    for (let m = firstMin; m < horizon; m += every) {
       const planned = new Date(Math.ceil((now + m * 60e3) / 60e3) * 60e3);
       const delay = m < 20 && line === 'F7' ? 2 : 0;
       deps.push({ line, destination, planned: planned.toISOString(), expected: new Date(planned.getTime() + delay * 60e3).toISOString(), status: m < 20 ? 'DRIVING' : 'PLANNED', realtime: m < 20, cancelled: false });
@@ -617,6 +629,14 @@ function mockWeather() {
     updated: now.toISOString(), mock: true,
     current: { temperature_2m: 6.4, apparent_temperature: 2.9, weather_code: 3, is_day: 1, wind_speed_10m: 24, wind_direction_10m: 235, wind_gusts_10m: 48, precipitation: 0, relative_humidity_2m: 84 },
     hourly,
+    days: Array.from({ length: 7 }, (_, i) => {
+      const d = new Date(now.getTime() + i * 86400e3);
+      const date = new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(d);
+      return { date, code: [3, 61, 63, 80, 2, 1, 71][i], max: [8.1, 9.4, 10.2, 8.8, 7.1, 6.4, 3.2][i], min: [3.2, 5.1, 7.0, 4.4, 1.9, 0.8, -1.4][i],
+        pop: [65, 80, 90, 70, 20, 10, 60][i], rain: [2.1, 6.4, 12.3, 4.0, 0.2, 0, 1.5][i], wind: [24, 31, 38, 22, 14, 9, 18][i],
+        gusts: [48, 62, 71, 44, 27, 18, 33][i], windDir: [235, 250, 270, 290, 320, 200, 60][i],
+        sunrise: amsterdamToISO(date + 'T08:41:00'), sunset: amsterdamToISO(date + 'T16:27:00') };
+    }),
     today: { max: 8.1, min: 3.2, sunrise: amsterdamToISO(new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(now) + 'T08:41:00'), sunset: amsterdamToISO(new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(now) + 'T16:27:00') },
     rain: { source: 'Buienradar', stepMinutes: 5, points },
   };

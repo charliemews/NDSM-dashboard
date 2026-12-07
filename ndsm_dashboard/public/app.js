@@ -162,24 +162,92 @@
       const next = catchable[0] || list[0];
       const m = minsTo(next);
       const lateTag = (d) => delay(d) >= 1 ? `<span class="late">+${delay(d)}</span>` : '';
-      let leave = '';
-      if (walk && catchable[0]) {
-        const slack = m - walk;
-        leave = slack <= 1 ? `<span class="leave">Leave now</span>` : `<span class="leave ok">Leave in ${slack} min</span>`;
-      }
-      const later = list.filter((d) => d !== next && new Date(d.expected) > new Date(next.expected)).slice(0, 3)
-        .map((d) => `<span class="${d.cancelled ? 'cancel' : ''}">${fmtTime(d.expected)}${lateTag(d)}</span>`).join('');
-      const missed = list.filter((d) => d !== next && new Date(d.expected) < new Date(next.expected) && !d.cancelled).slice(-1)
-        .map((d) => `<span class="missed">${fmtTime(d.expected)}</span>`).join('');
-      return `<div class="line-card">
+      // the boat after that one, so you can see whether it's worth rushing
+      const second = catchable.find((d) => d !== next && new Date(d.expected) > new Date(next.expected));
+      const m2 = second ? minsTo(second) : null;
+      const also = second ? `<span class="also">also in ${m2} min</span>` : '';
+      return `<button class="line-card" data-line="${esc(next.line)}" data-dest="${esc(next.destination)}">
         <div class="lc-top"><span class="line-badge ${esc(next.line)}">${esc(next.line)}</span><span class="dest">${esc(next.destination)}</span>
           <span class="mins">${m <= 0 ? 'now' : m}${m > 0 ? '<small>min</small>' : ''}</span></div>
-        <div class="lc-sub"><span>${fmtTime(next.expected)}${lateTag(next)}${next.realtime ? '<span class="live-dot" title="live"></span>' : ''}</span>${leave}</div>
-        <div class="later">${missed}${later}</div>
-      </div>`;
+        <div class="lc-sub"><span>${fmtTime(next.expected)}${lateTag(next)}${next.realtime ? '<span class="live-dot" title="live"></span>' : ''}</span>${also}</div>
+      </button>`;
     }).join('');
     $('ferry-updated').textContent = 'updated ' + fmtTime(ferryData.updated);
+    if (infoLine && !$('info-sheet').hidden) $('info-card').innerHTML = ferrySheetHTML(infoLine.line, infoLine.dest);
   }
+
+  // ------------------------------------------------------------ info sheets: ferry timetable, 7-day forecast
+  // A ferry "night" runs until 04:00: after midnight still counts as tonight.
+  const localEpoch = (date, hhmm) => { // "2026-12-08", "04:00" in Amsterdam -> ms
+    const guess = Date.parse(`${date}T${hhmm}:00Z`);
+    return guess + (guess - Date.parse(new Date(guess).toLocaleString('sv-SE', { timeZone: TZ }).replace(' ', 'T') + 'Z'));
+  };
+  function nightEnd(now = new Date()) {
+    const hour = Number(new Intl.DateTimeFormat('en-GB', { timeZone: TZ, hour: '2-digit', hourCycle: 'h23' }).format(now));
+    const d = new Date(new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(now) + 'T12:00:00Z');
+    if (hour >= 4) d.setUTCDate(d.getUTCDate() + 1);
+    return localEpoch(d.toISOString().slice(0, 10), '04:00');
+  }
+  function openInfo(html) { $('info-card').innerHTML = html; $('info-sheet').hidden = false; $('info-card').scrollTop = 0; }
+  function closeInfo() { $('info-sheet').hidden = true; infoLine = null; }
+  let infoLine = null; // which ferry line the open timetable shows, so it can refresh
+  $('info-sheet').addEventListener('click', (e) => { if (e.target.id === 'info-sheet' || e.target.closest('.is-close')) closeInfo(); });
+
+  function ferrySheetHTML(line, dest) {
+    const now = Date.now(), end = nightEnd();
+    const walk = cfg.ferry.walkMinutes || 0;
+    const all = ferryData.departures.filter((d) => d.line === line && d.destination === dest);
+    const tonight = all.filter((d) => new Date(d.expected) > now - 30e3 && new Date(d.planned) < end);
+    const running = tonight.filter((d) => !d.cancelled);
+    const last = running[running.length - 1];
+    // Is the last one really the last boat? Only if the feed clearly reaches past it: a later departure
+    // (any line, or tomorrow morning) at least 45 min after it. Otherwise GVB hasn't published that far yet.
+    const horizon = Math.max(...ferryData.departures.map((d) => new Date(d.expected).getTime()));
+    const sure = last && (horizon - new Date(last.expected).getTime() >= 45 * 60e3 || all.some((d) => new Date(d.planned) >= end));
+    const delay = (d) => Math.round((new Date(d.expected) - new Date(d.planned)) / 60e3);
+    const nextIdx = running.findIndex((d) => new Date(d.expected) - now >= walk * 60e3);
+    const cells = tonight.map((d) => {
+      const cls = [d.cancelled ? 'cancel' : '', d === last ? 'last' : '', d === running[nextIdx] ? 'next' : '', new Date(d.expected) - now < walk * 60e3 ? 'gone' : ''].join(' ');
+      return `<span class="tt ${cls}">${fmtTime(d.expected)}${delay(d) >= 1 && !d.cancelled ? `<small>+${delay(d)}</small>` : ''}</span>`;
+    }).join('');
+    let banner = '';
+    if (last) {
+      const leaveBy = new Date(new Date(last.expected).getTime() - walk * 60e3);
+      banner = sure
+        ? `<div class="tt-last">${icon('moon')}<div><b>Last boat tonight: ${fmtTime(last.expected)}</b>${walk ? `<span>Leave home by ${fmtTime(leaveBy)} (${walk} min walk)</span>` : ''}</div></div>`
+        : `<div class="tt-last unsure">${icon('clock')}<div><b>Last listed so far: ${fmtTime(last.expected)}</b><span>GVB only publishes a few hours ahead. The real last boat shows here later in the evening.</span></div></div>`;
+    }
+    return `<div class="is-head"><div class="is-title"><span class="line-badge ${esc(line)}">${esc(line)}</span>${esc(dest)}</div><button class="is-close">Close</button></div>
+      <div class="is-sub">From NDSM, the rest of tonight${walk ? ` · ${walk} min walk to the pier` : ''}</div>
+      ${banner}
+      ${cells ? `<div class="tt-grid">${cells}</div>` : '<div class="empty">No more boats in the feed tonight.</div>'}`;
+  }
+  $('ferries').addEventListener('click', (e) => {
+    const c = e.target.closest('.line-card'); if (!c || !ferryData) return;
+    infoLine = { line: c.dataset.line, dest: c.dataset.dest };
+    openInfo(ferrySheetHTML(infoLine.line, infoLine.dest));
+  });
+
+  function weatherSheetHTML() {
+    const days = weatherData.days || [];
+    const lo = Math.min(...days.map((d) => d.min)), hi = Math.max(...days.map((d) => d.max)), span = Math.max(1, hi - lo);
+    const rows = days.map((d, i) => {
+      const x = wmo(d.code, 1);
+      const name = i === 0 ? 'Today' : new Date(d.date + 'T12:00:00Z').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', timeZone: 'UTC' });
+      const left = ((d.min - lo) / span) * 100, width = ((d.max - d.min) / span) * 100;
+      return `<div class="wk-row">
+        <div class="wk-day">${name}</div>
+        <div class="wk-ic">${x.icon}</div>
+        <div class="wk-txt">${esc(x.text)}<span>${d.pop >= 10 ? `<i class="wk-rain">${d.pop}%${d.rain >= 0.1 ? ` · ${d.rain.toFixed(1)} mm` : ''}</i> · ` : ''}wind ${compass(d.windDir)} ${beaufort(d.wind)}${d.gusts >= 50 ? `, gusts ${Math.round(d.gusts)}` : ''}</span></div>
+        <div class="wk-t lo">${Math.round(d.min)}°</div>
+        <div class="wk-bar"><i style="left:${left}%;width:${Math.max(width, 4)}%"></i></div>
+        <div class="wk-t">${Math.round(d.max)}°</div>
+      </div>`;
+    }).join('');
+    return `<div class="is-head"><div class="is-title">Next 7 days</div><button class="is-close">Close</button></div>
+      <div class="wk">${rows || '<div class="empty">No forecast yet.</div>'}</div>`;
+  }
+  $('weather-panel').addEventListener('click', () => { if (weatherData) { infoLine = null; openInfo(weatherSheetHTML()); } });
 
   // ------------------------------------------------------------ smart home
   let homeBusy = false;
@@ -571,18 +639,29 @@
         refreshQueue(members[0].entity, members[0].title);
       }
     }
-    if (!cards.length) cards.push(`<div class="np-empty">${icon('music')}<span>Nothing playing. Tap <b>Browse</b> to pick something.</span></div>`);
+    // nothing playing: keep the player's shape, with an empty cover that opens the search
+    if (!cards.length) cards.push(`<div class="player np2 idle">
+      <div class="np-top"><button class="np-art np-pick" data-browse aria-label="Pick something to play">${icon('search')}</button><div class="np-main">
+        <div class="np-status">Nothing playing</div>
+        <div class="title">Pick something to play</div><div class="artist">Tap the cover</div></div></div>
+      <div class="controls">
+        <button aria-label="Previous" disabled>${icon('skip-back')}</button>
+        <button class="main" data-browse aria-label="Pick something to play">${icon('play')}</button>
+        <button aria-label="Next" disabled>${icon('skip-forward')}</button>
+      </div></div>`);
     morph($('music'), startRow() + cards.join('') + `<div class="spk-list"><div class="spk-h">Speakers</div>${players.map(speakerRow).join('')}</div>`);
   }
 
   // Start music: run an iPad Shortcut (plays a playlist on chosen speakers) or open Apple Music.
   function startRow() {
-    const items = [`<button class="start browse" data-browse>${icon('music')} Browse</button>`];
+    const items = [];
     items.push(...(cfg.musicStart || []).map((m, i) =>
       `<button class="start" data-start="${i}">${itemIcon({ icon: m.icon || 'play', entity: 'script.x' })} ${esc(m.name)}</button>`));
     items.push(...(cfg.musicShortcuts || []).map((m) =>
       `<a class="start" href="shortcuts://run-shortcut?name=${encodeURIComponent(m.shortcut || m.name)}">${itemIcon({ icon: m.icon || 'play', entity: 'script.x' })} ${esc(m.name)}</a>`));
-    return `<div class="starts">${items.join('')}</div>`;
+    // looks like a search bar; tapping it opens the search sheet with the keyboard up
+    const search = `<button class="m-search" data-browse>${icon('search')}<span>Search music</span></button>`;
+    return search + (items.length ? `<div class="starts">${items.join('')}</div>` : '');
   }
   // ------------------------------------------------------------ music browse: search Music Assistant, recently played
   const TYPE_LABEL = { artist: 'Artist', album: 'Album', playlist: 'Playlist', track: 'Song', radio: 'Radio' };
@@ -600,6 +679,7 @@
       `<button class="mb-chip${chosen.includes(m.entity) ? ' on' : ''}" data-sp="${esc(m.entity)}">${esc(m.name)}</button>`).join('');
     $('mb-q').value = '';
     $('music-browse').hidden = false;
+    $('mb-q').focus(); // still inside the tap, so iPadOS brings the keyboard up
     loadBrowse('');
   }
   function closeBrowse() { $('music-browse').hidden = true; $('mb-q').blur(); }

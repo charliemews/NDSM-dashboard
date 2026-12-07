@@ -9,12 +9,12 @@
 A full-screen dashboard for a wall-mounted iPad, laid out for the **iPad Pro 12.9" (3rd gen) in landscape** (1366 × 1024). Other screen sizes and portrait still work, with a more compact layout. Three columns:
 - **Left, three tiles: time and date, weather, ferries.**
   - **Time and date:** large, at the top.
-  - **Weather:** current conditions, the next 6 hours, and rain for the next 2 hours in 5-minute steps.
-  - **Ferries:** live GVB departures from NDSM (F7 to Centraal, F4 to Pontsteiger), with delays, disruption alerts and "leave in N min".
+  - **Weather:** current conditions, sunrise and sunset, the next 6 hours, and rain for the next 2 hours in 5-minute steps. Tap it for the **7-day forecast**.
+  - **Ferries:** live GVB departures from NDSM (F7 to Centraal, F4 to Pontsteiger): the next boat, "also in N min" for the one after, delays and disruption alerts. Tap a boat for **the rest of tonight's times**, with the **last boat** highlighted and when to leave home for it (`ferry.walkMinutes`). GVB only publishes a few hours ahead, so earlier in the day it says "last listed so far" until the real last boat appears.
 - **Middle, music.**
   - **Speakers:** KEF and HomePods, with now playing, play/pause/skip and per-speaker volume. Speakers playing the same song merge into one card.
   - **KEF inputs:** Wi-Fi, TV, record player and the rest.
-  - **Browse:** search Music Assistant (artists, albums, playlists, songs) or pick something you played before, choose the speakers, and it plays. It switches to the new song straight away while the speakers catch up. **+** adds a song to the queue instead.
+  - **Search:** tap the search bar (or the empty cover when nothing's playing) to search Music Assistant (artists, albums, playlists, songs) or pick something you played before, choose the speakers, and it plays. It switches to the new song straight away while the speakers catch up. **+** adds a song to the queue instead.
   - **Now playing:** album art, progress, what's up next, and a chip per speaker: tap one to add it to the group or take it out.
   - **Speakers:** at the bottom of the music panel, one volume bar per speaker (drag anywhere on the bar), and the KEF's inputs (Wi-Fi, TV, optical...).
   - **Start buttons:** each one groups the speakers and starts a playlist through Music Assistant.
@@ -244,7 +244,7 @@ node server.js        # needs Node 18+
 docker build -t ndsm . && docker run -d --restart unless-stopped -p 8080:8080 -v $PWD/config.json:/app/config.json ndsm
 ```
 
-**Testing on a laptop:** `cd ndsm_dashboard && MOCK=1 node server.js` serves fake ferry and weather data, with the home controls in demo mode, at http://localhost:8080.
+**Testing on a laptop:** `cd ndsm_dashboard && MOCK=1 node server.js` serves fake ferry and weather data, with the home controls in demo mode, at http://localhost:8080. Extra test switches: `MOCK_ALERT=1` adds a ferry disruption, `MOCK_FERRY_MINUTES=180` sets how far ahead the fake boats run, `DEMO_MUSIC_IDLE=1` starts with nothing playing.
 
 # Data sources
 
