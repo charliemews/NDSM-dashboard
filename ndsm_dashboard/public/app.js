@@ -507,14 +507,83 @@
 
   // Start music: run an iPad Shortcut (plays a playlist on chosen speakers) or open Apple Music.
   function startRow() {
-    const items = (cfg.musicStart || []).map((m, i) =>
-      `<button class="start" data-start="${i}">${itemIcon({ icon: m.icon || 'play', entity: 'script.x' })} ${esc(m.name)}</button>`);
+    const items = [`<button class="start browse" data-browse>${icon('music')} Browse</button>`];
+    items.push(...(cfg.musicStart || []).map((m, i) =>
+      `<button class="start" data-start="${i}">${itemIcon({ icon: m.icon || 'play', entity: 'script.x' })} ${esc(m.name)}</button>`));
     items.push(...(cfg.musicShortcuts || []).map((m) =>
       `<a class="start" href="shortcuts://run-shortcut?name=${encodeURIComponent(m.shortcut || m.name)}">${itemIcon({ icon: m.icon || 'play', entity: 'script.x' })} ${esc(m.name)}</a>`));
     items.push('<a class="start ghost" href="music://">Open Apple Music</a>');
     return `<div class="starts">${items.join('')}</div>`;
   }
+  // ------------------------------------------------------------ music browse: search Music Assistant, recently played
+  const TYPE_LABEL = { artist: 'Artist', album: 'Album', playlist: 'Playlist', track: 'Song', radio: 'Radio' };
+  let browseTimer = null, browseSeq = 0;
+  // speakers to play on; remembered on this iPad. Default: the first two (KEF + Bathroom).
+  const chosenSpeakers = () => {
+    const all = musicData.map((m) => m.entity);
+    const saved = JSON.parse(localStorage.getItem('browseSpeakers') || 'null');
+    const pick = (saved || all.slice(0, 2)).filter((e) => all.includes(e));
+    return pick.length ? pick : all.slice(0, 1);
+  };
+  function openBrowse() {
+    const chosen = chosenSpeakers();
+    $('mb-speakers').innerHTML = musicData.map((m) =>
+      `<button class="mb-chip${chosen.includes(m.entity) ? ' on' : ''}" data-sp="${esc(m.entity)}">${esc(m.name)}</button>`).join('');
+    $('mb-q').value = '';
+    $('music-browse').hidden = false;
+    loadBrowse('');
+  }
+  function closeBrowse() { $('music-browse').hidden = true; $('mb-q').blur(); }
+  async function loadBrowse(q) {
+    const seq = ++browseSeq;
+    $('mb-results').classList.add('loading');
+    try {
+      const r = await api('/api/music/browse?q=' + encodeURIComponent(q));
+      if (seq !== browseSeq) return; // a newer search is on its way
+      $('mb-results').innerHTML = r.sections.length ? r.sections.map((s) =>
+        `<div class="mb-h">${esc(s.title)}</div>` + s.items.map((it) =>
+          `<button class="mb-item" data-item="${esc(JSON.stringify(it))}">
+            ${it.image ? `<img src="${esc(it.image)}" alt="" loading="lazy">` : `<span class="mb-noart">${icon(it.type === 'artist' ? 'music' : 'disc-3')}</span>`}
+            <span class="mb-txt"><span class="mb-name">${esc(it.name)}</span><span class="mb-sub">${esc([TYPE_LABEL[it.type], it.sub].filter(Boolean).join(' · '))}</span></span>
+            <span class="mb-play">${icon('play')}</span></button>`).join('')).join('')
+        : `<div class="empty">${q ? 'Nothing found for “' + esc(q) + '”' : 'Search for an artist, album, playlist or song'}</div>`;
+    } catch (e) {
+      if (seq === browseSeq) $('mb-results').innerHTML = `<div class="empty">Couldn't load music: ${esc(e.message)}</div>`;
+    } finally { if (seq === browseSeq) $('mb-results').classList.remove('loading'); }
+  }
+  $('mb-q').addEventListener('input', () => {
+    clearTimeout(browseTimer);
+    const q = $('mb-q').value.trim();
+    browseTimer = setTimeout(() => loadBrowse(q.length >= 2 ? q : ''), 400);
+  });
+  $('mb-q').addEventListener('keydown', (e) => { if (e.key === 'Enter') { clearTimeout(browseTimer); $('mb-q').blur(); loadBrowse($('mb-q').value.trim()); } });
+  $('music-browse').addEventListener('click', async (e) => {
+    if (e.target.id === 'music-browse' || e.target.closest('#mb-close')) return closeBrowse();
+    const chip = e.target.closest('[data-sp]');
+    if (chip) {
+      chip.classList.toggle('on');
+      const on = [...$('mb-speakers').querySelectorAll('.mb-chip.on')].map((c) => c.dataset.sp);
+      localStorage.setItem('browseSpeakers', JSON.stringify(on));
+      return;
+    }
+    const row = e.target.closest('[data-item]');
+    if (!row) return;
+    const players = [...$('mb-speakers').querySelectorAll('.mb-chip.on')].map((c) => c.dataset.sp);
+    if (!players.length) return setError('Music', 'Pick a speaker first');
+    row.classList.add('busy');
+    try {
+      const r = await fetch('/api/music/play', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...JSON.parse(row.dataset.item), players }) });
+      const j = await r.json();
+      if (!r.ok) throw new Error(j.error || r.status);
+      setError('Music', null);
+      renderMusic(j.music);
+      closeBrowse();
+    } catch (err) { setError('Music', err.message); row.classList.remove('busy'); }
+  });
+
   $('music').addEventListener('click', async (e) => {
+    if (e.target.closest('[data-browse]')) return openBrowse();
     const st = e.target.closest('[data-start]');
     if (st) {
       st.classList.add('busy');

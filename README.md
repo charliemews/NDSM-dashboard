@@ -13,6 +13,7 @@ A full-screen dashboard for a wall-mounted iPad, in three columns:
 - **Middle, music.**
   - **Speakers:** KEF and HomePods, with now playing, play/pause/skip and per-speaker volume. Speakers playing the same song merge into one card.
   - **KEF inputs:** Wi-Fi, TV, record player and the rest.
+  - **Browse:** search Music Assistant (artists, albums, playlists, songs) or pick something you played before, choose the speakers, and it plays.
   - **Start buttons:** each one groups the speakers and starts a playlist through Music Assistant.
 - **Right, home controls**, grouped by room with Living room first. This column also has the washing machine status, which shows a green banner when the wash is done.
 - **Top right buttons:**
@@ -135,6 +136,7 @@ The older approach, a ▶ button that runs an iPad Shortcut (`musicShortcuts`), 
 | `screensaver.nightStart` / `nightEnd` | When night mode applies (default 23:00–07:00). |
 | `screensaver.nightIdleMinutes` | Screensaver delay at night. Default 1. |
 | `music` | Speakers, in display order (main speaker first). Each has `entity`, `name` and `icon`. Use the **Music Assistant** entity, so the dashboard shows and controls what Music Assistant plays. For the KEF, add `"sourceEntity"` with the **KEF Connector** entity: the input picker (Wi-Fi, Aux/Record player…) uses that one. Add `"secondary": true` to show a speaker as a slim volume row unless it's playing. |
+| *(Browse)* | No config needed: it uses the Music Assistant speakers in `music`. "Recently played" lists what you started from the dashboard (kept in `recent.json` next to `config.json`); below it are your Music Assistant playlists. The speakers you pick are remembered on the iPad. |
 | `musicStart` | Start-music buttons (Music Assistant): `{ "name": "Dinner", "media": "playlist name", "players": ["media_player.<kef>", "media_player.<bathroom>"], "volume": 0.3, "icon": "play" }`. The first player leads; the others join it. `media` is a playlist name as Music Assistant shows it (or a URI); leave it out to resume what was playing. Optional: `"type"` (`playlist`, `album`, `artist`, `track` or `radio`; default `playlist`) and `"radio": true` to keep playing similar music afterwards. |
 | `musicShortcuts` | Older alternative: buttons that run an iPad Shortcut, `{ "name": "button text", "shortcut": "exact Shortcut name", "icon": "play" }`. iPadOS asks for permission each time. |
 | `sourceLabels` | Friendly names for speaker inputs, e.g. `"analog": "Record player"`. Matching ignores upper and lower case. |

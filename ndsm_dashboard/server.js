@@ -334,14 +334,18 @@ function lightSettings(v) {
 async function startMusic(i) {
   const b = musicStart[i];
   if (!b) throw new Error('No such music button');
-  const players = b.players || [];
-  if (!players.length) throw new Error('Music button "' + b.name + '" has no players');
+  if (!(b.players || []).length) throw new Error('Music button "' + b.name + '" has no players');
+  return playOn(b.players, b);
+}
+
+// Group the players (the first one leads) and play b.media of b.type, or resume when there's no media.
+async function playOn(players, b) {
   const [leader, ...rest] = players;
   if (!HA_LIVE) {
     for (const e of players) {
       demoState[e] = demoState[e] || { state: 'idle', attributes: { volume_level: 0.3 } };
       Object.assign(demoState[e], { state: 'playing' });
-      Object.assign(demoState[e].attributes, { media_title: b.media || 'Resumed', media_artist: 'Music Assistant' });
+      Object.assign(demoState[e].attributes, { media_title: b.name || b.media || 'Resumed', media_artist: 'Music Assistant' });
       if (b.volume != null) demoState[e].attributes.volume_level = b.volume;
     }
     return;
@@ -356,6 +360,73 @@ async function startMusic(i) {
   } else {
     await svc('media_player/media_play', { entity_id: leader });
   }
+}
+
+// ---------------------------------------------------------------- music: browse and play (Music Assistant)
+// Music Assistant's actions need its config entry id; we ask HA's template engine for it via a player.
+let maEntryId = null;
+async function maCall(service, data) {
+  if (!maEntryId) {
+    const ids = music.map((m) => m.entity);
+    const template = `{% for e in ${JSON.stringify(ids)} %}{% if config_entry_attr(config_entry_id(e), 'domain') == 'music_assistant' %}{{ config_entry_id(e) }}\n{% endif %}{% endfor %}`;
+    const r = await fetch(ha.url.replace(/\/$/, '') + '/api/template', {
+      method: 'POST', body: JSON.stringify({ template }), signal: AbortSignal.timeout(10000),
+      headers: { Authorization: `Bearer ${ha.token}`, 'Content-Type': 'application/json' },
+    });
+    maEntryId = r.ok ? (await r.text()).trim().split('\n')[0] : '';
+    if (!maEntryId) { maEntryId = null; throw new Error('No Music Assistant speaker in "music" (needs a Music Assistant entity)'); }
+  }
+  const r = await haFetch(`/api/services/music_assistant/${service}?return_response`, { method: 'POST', body: JSON.stringify({ config_entry_id: maEntryId, ...data }) });
+  return r.service_response || {};
+}
+
+const MEDIA_TYPES = ['artist', 'album', 'playlist', 'track', 'radio'];
+const slimItem = (i) => ({
+  name: String(i.name || ''), uri: String(i.uri || ''), type: MEDIA_TYPES.includes(i.media_type) ? i.media_type : 'track',
+  sub: (i.artists || []).map((a) => a.name).filter(Boolean).join(', '),
+  image: typeof i.image === 'string' && /^https:\/\//.test(i.image) ? i.image.replace(/\/\d+x\d+bb\./, '/160x160bb.') : null,
+});
+
+// What was started from the dashboard, newest first. Kept next to config.json so it survives restarts and updates.
+const RECENT_PATH = path.join(path.dirname(CONFIG_PATH), 'recent.json');
+let recent = (() => { try { return JSON.parse(fs.readFileSync(RECENT_PATH, 'utf8')); } catch { return []; } })();
+function remember(item) {
+  recent = [item, ...recent.filter((r) => r.uri !== item.uri)].slice(0, 12);
+  fs.writeFile(RECENT_PATH, JSON.stringify(recent, null, 2), () => {});
+}
+
+// Empty query: recently played from here, then the Music Assistant library playlists. Else: a search.
+async function musicBrowse(q) {
+  q = q.trim().slice(0, 100);
+  if (!HA_LIVE) {
+    const demo = ['Holocene', 'Folded', 'Afro-Soul Mix'].map((name, i) => ({ name, uri: 'demo://' + i, type: ['track', 'track', 'playlist'][i], sub: ['Bon Iver', 'Kehlani', ''][i], image: null }));
+    return { sections: q ? [{ title: 'Results', items: demo.filter((d) => d.name.toLowerCase().includes(q.toLowerCase())) }] : [{ title: 'Recently played', items: recent }, { title: 'Playlists', items: demo.slice(2) }] };
+  }
+  if (!q) {
+    const lib = await maCall('get_library', { media_type: 'playlist', limit: 24 }).catch(() => ({}));
+    return { sections: [
+      { title: 'Recently played', items: recent },
+      { title: 'Your playlists', items: (lib.items || []).map(slimItem) },
+    ].filter((s) => s.items.length) };
+  }
+  const r = await maCall('search', { name: q, media_type: ['artist', 'album', 'playlist', 'track'], limit: 6 });
+  return { sections: [
+    { title: 'Artists', items: r.artists }, { title: 'Albums', items: r.albums },
+    { title: 'Playlists', items: r.playlists }, { title: 'Songs', items: r.tracks },
+  ].map((s) => ({ title: s.title, items: (s.items || []).map(slimItem) })).filter((s) => s.items.length) };
+}
+
+// Play an item from browse on the chosen speakers (only speakers from "music").
+async function musicPlay(body) {
+  const known = new Set(music.map((m) => m.entity));
+  const players = (Array.isArray(body.players) ? body.players : []).filter((p) => known.has(p));
+  if (!players.length) throw new Error('Pick at least one speaker');
+  const uri = String(body.uri || '');
+  if (!uri || uri.length > 300) throw new Error('Nothing to play');
+  const type = MEDIA_TYPES.includes(body.type) ? body.type : 'track';
+  await playOn(players, { media: uri, type, name: body.name });
+  remember({ name: String(body.name || '').slice(0, 200), uri, type, sub: String(body.sub || '').slice(0, 200),
+    image: typeof body.image === 'string' && /^https:\/\//.test(body.image) ? body.image : null });
 }
 
 // action: toggle | activate | open | close | lock | unlock | set_temperature (value) | light (settings)
@@ -516,6 +587,11 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === '/api/weather') return send(res, 200, await weather());
     if (url.pathname === '/api/art') return albumArt(url.searchParams.get('entity'), res);
     if (url.pathname === '/api/home' && req.method === 'GET') return send(res, 200, await homeState());
+    if (url.pathname === '/api/music/browse' && req.method === 'GET') return send(res, 200, await musicBrowse(url.searchParams.get('q') || ''));
+    if (url.pathname === '/api/music/play' && req.method === 'POST') {
+      await musicPlay(await readBody(req));
+      return send(res, 200, await homeState());
+    }
     if (url.pathname === '/api/music/start' && req.method === 'POST') {
       const { i } = await readBody(req);
       await startMusic(Number(i));

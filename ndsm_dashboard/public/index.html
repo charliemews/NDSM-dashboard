@@ -78,6 +78,18 @@
     <div class="share-hint">Tap anywhere to close</div>
   </div>
 
+  <!-- music browse: search Music Assistant or pick something recent, on the chosen speakers -->
+  <div id="music-browse" hidden>
+    <div class="mb-card">
+      <div class="mb-top">
+        <input id="mb-q" type="search" placeholder="Artists, albums, playlists, songs" autocomplete="off" autocorrect="off" enterkeyhint="search">
+        <button class="mb-close" id="mb-close">Close</button>
+      </div>
+      <div class="mb-speakers" id="mb-speakers"></div>
+      <div class="mb-results" id="mb-results"></div>
+    </div>
+  </div>
+
   <!-- light panel: press and hold a dimmable light tile. Tap outside or Done to close. -->
   <div id="light-sheet" hidden>
     <div class="ls-card" id="ls-card"></div>
