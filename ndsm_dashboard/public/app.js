@@ -441,10 +441,12 @@
     // can't read the first segment of a fresh stream, so other browsers get stills
     const ua = navigator.userAgent, webkit = /iPad|iPhone|iPod/.test(ua) || (/Safari\//.test(ua) && !/Chrome\/|Chromium|Edg\//.test(ua)) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(ua));
     if (webkit && v.canPlayType('application/vnd.apple.mpegurl')) {
+      // the video takes several seconds to start: show a still meanwhile
+      if (!retried) showStill(entity);
       try {
         const r = await api('/api/printer/stream?entity=' + encodeURIComponent(entity));
         if (sheetEntity !== entity) return;
-        v.onplaying = () => { note.hidden = true; v.hidden = false; };
+        v.onplaying = () => { note.hidden = true; v.hidden = false; $('pr-cam').hidden = true; };
         // a dropped stream gets one fresh start, then stills
         v.onerror = () => { v.hidden = true; if (!retried && sheetEntity === entity) startCam(entity, true); else stillLoop(entity); };
         v.src = r.url;
@@ -454,12 +456,16 @@
     }
     stillLoop(entity);
   }
-  function stillLoop(entity) {
+  function showStill(entity) {
     const img = $('pr-cam'), note = $('pr-cam-note');
-    if (!img || sheetEntity !== entity || $('light-sheet').hidden) return;
-    img.onload = () => { note.hidden = true; img.hidden = false; };
-    img.onerror = () => { note.hidden = false; note.textContent = 'Camera not answering'; };
+    if (!img || sheetEntity !== entity || $('light-sheet').hidden) return false;
+    img.onload = () => { note.hidden = true; if ($('pr-video').hidden) img.hidden = false; };
+    img.onerror = () => { if ($('pr-video').hidden) { note.hidden = false; note.textContent = 'Camera not answering'; } };
     img.src = '/api/printer/camera?entity=' + encodeURIComponent(entity) + '&t=' + Date.now();
+    return true;
+  }
+  function stillLoop(entity) {
+    if (!showStill(entity)) return;
     clearTimeout(camTimer);
     camTimer = setTimeout(() => stillLoop(entity), 60e3);
   }
