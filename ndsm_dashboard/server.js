@@ -218,11 +218,13 @@ const tiles = config.tiles || [];
 const music = config.music || [];
 const musicStart = config.musicStart || [];
 const musicEntities = music.flatMap((m) => [m.entity, m.sourceEntity].filter(Boolean));
-const allowed = new Set([...tiles.filter((t) => t.kind !== 'appliance').map((t) => t.entity), ...musicEntities]);
+// a tile can drive several entities at once ("entities": [...], e.g. three lamps or two blinds)
+const members = (t) => (Array.isArray(t.entities) && t.entities.length ? t.entities : [t.entity]);
+const allowed = new Set([...tiles.filter((t) => t.kind !== 'appliance').flatMap(members), ...musicEntities]);
 // entities the dashboard may read (appliance tiles also read a remaining-time sensor)
-const readable = new Set([...tiles.flatMap((t) => [t.entity, t.remainingEntity].filter(Boolean)), ...musicEntities]);
+const readable = new Set([...tiles.flatMap((t) => [...members(t), t.remainingEntity].filter(Boolean)), ...musicEntities]);
 const demoStart = Date.now();
-const demoState = Object.fromEntries(tiles.map((t) => [t.entity, demoInitial(t)]));
+const demoState = Object.fromEntries(tiles.flatMap((t) => members(t).map((e) => [e, demoInitial(t)])));
 // demo: the first two speakers play the same song together (like KEF + Bathroom over AirPlay)
 music.forEach((m, i) => {
   demoState[m.entity] = i < 2
@@ -247,7 +249,8 @@ function demoInitial(t) {
     const i = tiles.indexOf(t) % 3;
     const modes = [['color_temp', 'xy'], ['brightness'], ['onoff']][i];
     return { state: i === 2 ? 'off' : 'on', attributes: { supported_color_modes: modes, ...(i < 2 ? { brightness: 150 } : {}),
-      ...(i === 0 ? { color_mode: 'color_temp', color_temp_kelvin: 2700, min_color_temp_kelvin: 2000, max_color_temp_kelvin: 6535 } : {}) } };
+      ...(i === 0 ? { color_mode: 'color_temp', color_temp_kelvin: 2700, min_color_temp_kelvin: 2000, max_color_temp_kelvin: 6535 } : {}),
+      ...(t.icon === 'sparkles' ? { supported_color_modes: ['color_temp', 'xy'], effect: null, effect_list: ['off', 'candle', 'fire', 'prism', 'sparkle', 'opal', 'glisten', 'underwater', 'cosmos', 'sunbeam', 'enchant'] } : {}) } };
   }
   return { state: Math.random() > 0.5 ? 'on' : 'off', attributes: {} };
 }
@@ -313,11 +316,24 @@ async function homeState() {
     tiles: tiles.map((t) => ({
       ...t,
       room: t.room || areas[t.entity] || 'Other',
-      state: states[t.entity]?.state ?? 'unavailable',
-      attributes: states[t.entity]?.attributes || {},
+      ...combined(t, states),
       remaining: t.remainingEntity ? { state: states[t.remainingEntity]?.state, unit: states[t.remainingEntity]?.attributes?.unit_of_measurement } : undefined,
     })),
   };
+}
+
+// One state for a tile: a single entity as is; a group is "on" if any light is on, "open" if any blind
+// is open, moving if any is moving. Unavailable members are left out unless all of them are.
+function combined(t, states) {
+  const ids = members(t);
+  if (ids.length === 1) return { state: states[t.entity]?.state ?? 'unavailable', attributes: states[t.entity]?.attributes || {} };
+  const all = ids.map((e) => states[e] || { state: 'unavailable', attributes: {} });
+  const live = all.filter((s) => s.state !== 'unavailable');
+  if (!live.length) return { state: 'unavailable', attributes: all[0].attributes, count: { of: ids.length, live: 0 } };
+  const has = (st) => live.some((s) => s.state === st);
+  const state = has('on') ? 'on' : has('opening') ? 'opening' : has('closing') ? 'closing' : has('open') ? 'open' : live[0].state;
+  const lead = live.find((s) => s.state === state) || live[0];
+  return { state, attributes: lead.attributes, count: { of: ids.length, live: live.length, on: live.filter((s) => s.state === state).length } };
 }
 
 // Light settings from the press-and-hold panel: { on, brightness_pct, color_temp_kelvin, hs_color }.
@@ -332,6 +348,8 @@ function lightSettings(v) {
     const h = num(v.hs_color[0], 0, 360), s = num(v.hs_color[1], 0, 100);
     if (h !== undefined && s !== undefined) { out.hs_color = [h, s]; delete out.color_temp_kelvin; }
   }
+  // Hue effects (sparkle, glisten, prism...): a short lowercase name from the light's own effect_list
+  if (typeof v?.effect === 'string' && /^[a-z0-9_ ]{1,30}$/.test(v.effect)) out.effect = v.effect;
   return out;
 }
 
@@ -563,8 +581,31 @@ async function musicPlay(body) {
 }
 
 // action: toggle | activate | open | close | lock | unlock | set_temperature (value) | light (settings)
-async function homeAction(entity, action, value) {
+async function homeAction(entity, action, value, single = false) {
   if (!allowed.has(entity)) throw new Error('Entity not in config: ' + entity);
+  // a group tile acts on all its entities
+  const group = !single && tiles.find((t) => t.entity === entity && members(t).length > 1);
+  if (group) {
+    const ids = members(group), domain = entity.split('.')[0];
+    if (action === 'toggle' && domain === 'light') {
+      // anything on: all off; else all on (instead of flipping each one)
+      const states = HA_LIVE ? await Promise.all(ids.map((e) => haFetch('/api/states/' + e).catch(() => null))) : ids.map((e) => demoState[e]);
+      action = states.some((s) => s && s.state === 'on') ? 'light_off' : 'light_on';
+    }
+    if (action === 'light_on' || action === 'light_off') {
+      if (HA_LIVE) return void await haFetch(`/api/services/light/${action === 'light_on' ? 'turn_on' : 'turn_off'}`, { method: 'POST', body: JSON.stringify({ entity_id: ids }) });
+      for (const e of ids) demoState[e].state = action === 'light_on' ? 'on' : 'off';
+      return;
+    }
+    if (HA_LIVE && (action === 'open' || action === 'close')) {
+      return void await haFetch(`/api/services/cover/${action}_cover`, { method: 'POST', body: JSON.stringify({ entity_id: ids }) });
+    }
+    if (HA_LIVE && action === 'light') {
+      const { off, ...settings } = lightSettings(value);
+      return void await haFetch(`/api/services/light/${off ? 'turn_off' : 'turn_on'}`, { method: 'POST', body: JSON.stringify({ entity_id: ids, ...settings }) });
+    }
+    if (!HA_LIVE) { for (const e of ids) await homeAction(e, action, value, true); return; }
+  }
   if (action === 'source') entity = music.find((m) => m.entity === entity)?.sourceEntity || entity;
   const domain = entity.split('.')[0];
   if (action === 'light') {
@@ -579,6 +620,7 @@ async function homeAction(entity, action, value) {
     if (settings.brightness_pct) s.attributes.brightness = Math.round(settings.brightness_pct * 2.55);
     if (settings.color_temp_kelvin) Object.assign(s.attributes, { color_mode: 'color_temp', color_temp_kelvin: settings.color_temp_kelvin, hs_color: null });
     if (settings.hs_color) Object.assign(s.attributes, { color_mode: 'hs', hs_color: settings.hs_color, color_temp_kelvin: null });
+    if (settings.effect) s.attributes.effect = settings.effect === 'off' ? null : settings.effect;
     return;
   }
   const call = {

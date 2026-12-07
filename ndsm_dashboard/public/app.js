@@ -258,6 +258,8 @@
       }
       if (kind === 'scene') label = 'Tap to run';
       if (kind === 'cover') { on = st === 'open'; label = st[0].toUpperCase() + st.slice(1); }
+      // group tiles: say when only some of them are on/open
+      if (t.count && t.count.on < t.count.live && (st === 'on' || st === 'open')) label += ` · ${t.count.on} of ${t.count.live}`;
       if (kind === 'lock') { on = st === 'unlocked'; label = armed[t.entity] ? 'Tap again to unlock' : st[0].toUpperCase() + st.slice(1); }
       if (kind === 'sensor') label = `${st}${t.attributes.unit_of_measurement || t.unit || ''}`;
       return `<button class="tile${on ? ' on' : ''}${adjustable}${armed[t.entity] ? ' armed' : ''}${unavailable}" ${base}>
@@ -334,6 +336,7 @@
     const minK = a.min_color_temp_kelvin || 2000, maxK = a.max_color_temp_kelvin || 6500;
     const k = a.color_temp_kelvin || 2700, hue = Math.round(a.hs_color?.[0] ?? 30);
     const swatches = SWATCHES.filter((s) => (s.k ? caps.temp : caps.colour));
+    const effects = (a.effect_list || []).filter((fx) => fx && fx !== 'off' && fx !== 'None');
     $('ls-card').innerHTML = `
       <div class="ls-head"><div><div class="ls-name">${esc(t.name)}</div><div class="ls-state" id="ls-state"></div></div>
         <button class="ls-power" id="ls-power" aria-label="On or off">${icon('power')}</button></div>
@@ -342,14 +345,43 @@
       ${caps.temp ? `<div class="ls-label">White</div>
         <input type="range" class="ls-range ls-temp" id="ls-temp" min="${minK}" max="${maxK}" step="50" value="${Math.min(maxK, Math.max(minK, k))}">` : ''}
       ${caps.colour ? `<div class="ls-label">Colour</div>
-        <input type="range" class="ls-range ls-hue" id="ls-hue" min="0" max="359" value="${hue}">` : ''}
+        <div class="ls-wheel" id="ls-wheel"><i id="ls-dot"></i></div>` : ''}
+      ${effects.length ? `<div class="ls-label">Effects</div><div class="ls-effects">${['off', ...effects].map((fx) =>
+        `<button data-fx="${esc(fx)}" class="${(a.effect || 'off') === fx ? 'on' : ''}">${esc(fx === 'off' ? 'None' : fx[0].toUpperCase() + fx.slice(1))}</button>`).join('')}</div>` : ''}
       ${swatches.length ? `<div class="ls-swatches">${swatches.map((s, i) =>
         `<button class="ls-swatch" data-sw="${i}" style="background:${s.css || hsCss(s.hs)}" aria-label="${s.label}"></button>`).join('')}</div>` : ''}
       <button class="ls-done" id="ls-done">Done</button>`;
     $('ls-card').dataset.swatches = JSON.stringify(swatches);
+    if (caps.colour) placeDot(a.hs_color ? a.hs_color[0] : hue, a.hs_color ? a.hs_color[1] : 0);
     updateSheetHead();
     $('light-sheet').hidden = false;
   }
+  // colour wheel: angle is the hue, distance from the middle is how strong the colour is
+  function placeDot(h, sat) {
+    const dot = $('ls-dot'); if (!dot) return;
+    const r = (Math.min(100, Math.max(0, sat)) / 100) * 50, rad = (h * Math.PI) / 180;
+    dot.style.left = 50 + Math.sin(rad) * r + '%'; dot.style.top = 50 - Math.cos(rad) * r + '%';
+    dot.style.background = `hsl(${h}, 100%, ${100 - sat / 2}%)`;
+  }
+  let wheelDrag = false;
+  function wheelPick(ev) {
+    const w = $('ls-wheel').getBoundingClientRect();
+    const dx = ev.clientX - (w.left + w.width / 2), dy = ev.clientY - (w.top + w.height / 2);
+    const h = Math.round(((Math.atan2(dx, -dy) * 180) / Math.PI + 360) % 360);
+    const sat = Math.round(Math.min(1, Math.hypot(dx, dy) / (w.width / 2)) * 100);
+    placeDot(h, sat);
+    sendLight({ hs_color: [h, sat] });
+  }
+  $('light-sheet').addEventListener('pointerdown', (ev) => {
+    if (!ev.target.closest('#ls-wheel')) return;
+    wheelDrag = true; wheelPick(ev);
+    try { $('ls-wheel').setPointerCapture(ev.pointerId); } catch { /* keep picking without capture */ }
+  });
+  $('light-sheet').addEventListener('pointermove', (ev) => { if (wheelDrag) wheelPick(ev); });
+  const endWheel = () => { wheelDrag = false; };
+  $('light-sheet').addEventListener('pointerup', endWheel);
+  $('light-sheet').addEventListener('pointercancel', endWheel);
+
   function closeSheet() { sheetEntity = null; $('light-sheet').hidden = true; }
   function updateSheetHead() {
     const t = tileByEntity(sheetEntity);
@@ -377,7 +409,6 @@
     const id = ev.target.id, v = Number(ev.target.value);
     if (id === 'ls-bri') { $('ls-bri-v').textContent = v + '%'; sendLight({ brightness_pct: v }); }
     if (id === 'ls-temp') sendLight({ color_temp_kelvin: v });
-    if (id === 'ls-hue') sendLight({ hs_color: [v, 90] });
   });
   $('light-sheet').addEventListener('click', (ev) => {
     if (ev.target.id === 'light-sheet' || ev.target.closest('#ls-done')) return closeSheet();
@@ -385,11 +416,16 @@
       const t = tileByEntity(sheetEntity);
       return sendLight(t && t.state === 'on' ? { on: false } : { on: true });
     }
+    const fx = ev.target.closest('[data-fx]');
+    if (fx) {
+      for (const b of $('ls-card').querySelectorAll('[data-fx]')) b.classList.toggle('on', b === fx);
+      return sendLight({ effect: fx.dataset.fx });
+    }
     const sw = ev.target.closest('[data-sw]');
     if (sw) {
       const s = JSON.parse($('ls-card').dataset.swatches)[Number(sw.dataset.sw)];
       if (s.k) { if ($('ls-temp')) $('ls-temp').value = s.k; sendLight({ color_temp_kelvin: s.k }); }
-      else { if ($('ls-hue')) $('ls-hue').value = s.hs[0]; sendLight({ hs_color: s.hs }); }
+      else { placeDot(s.hs[0], s.hs[1]); sendLight({ hs_color: s.hs }); }
     }
   });
 
@@ -716,7 +752,7 @@
     const el = e.target.closest('.vs');
     if (!el || el.classList.contains('off')) return;
     dragging = true;
-    el.setPointerCapture(e.pointerId);
+    try { el.setPointerCapture(e.pointerId); } catch { /* keep sliding without capture */ }
     el.classList.add('active');
     slide = { el, start: Number(el.dataset.v), v: slideVal(el, e.clientX), sentAt: 0, moved: false };
     showVol(el, slide.v);
