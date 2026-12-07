@@ -372,3 +372,93 @@ button.start { border: 0; font-family: inherit; cursor: pointer; }
 .mb-play { color: var(--rust-light); font-size: 18px; flex: none; padding: 0 6px; }
 .start.browse { background: var(--emerald-soft); }
 .start.browse svg.i { color: var(--emerald); }
+
+/* ---------- iPad Pro 12.9" (1366 x 1024): the dashboard's own screen ----------
+   Everything above is the compact base for smaller screens; this scales it up to fill the Pro. */
+@media (min-width: 1280px) and (min-height: 940px) {
+  body { padding: max(22px, env(safe-area-inset-top)) max(26px, env(safe-area-inset-right)) max(22px, env(safe-area-inset-bottom)) max(26px, env(safe-area-inset-left)); gap: 18px; }
+  main, .right-col, .right-panels { gap: 18px; }
+  .info-col { gap: 16px; }
+  main { grid-template-columns: 1fr 2.45fr; }
+  h2, .panel.compact h2 { font-size: 24px; margin-bottom: 12px; }
+  .panel, .panel.compact { padding: 20px 22px 18px; }
+
+  /* clock */
+  #clock-panel { padding: 14px 26px 16px; }
+  #clock-panel .clock { font-size: 108px; }
+  #clock-panel .date { font-size: 27px; margin-top: 6px; }
+
+  /* weather */
+  #weather-panel .w-icon svg.i { width: 64px; height: 64px; }
+  #weather-panel .w-temp { font-size: 52px; }
+  #weather-panel .now-text .muted { font-size: 19px; }
+  #weather-panel .details { font-size: 15px; margin-top: 6px; }
+  #weather-panel { padding-top: 16px; padding-bottom: 16px; }
+  #weather-panel .rain-summary { font-size: 18px; margin: 10px 0 6px; }
+  #weather-panel .rain-chart { height: 46px; }
+  #weather-panel .rain-axis { font-size: 14px; }
+  #weather-panel .hourly { margin-top: 10px; gap: 6px; }
+  #weather-panel .hour { min-width: 52px; flex: 1 0 auto; padding: 5px 2px; font-size: 14px; }
+  #weather-panel .hour .ic svg.i { width: 24px; height: 24px; }
+  #weather-panel .hour .t { font-size: 17px; }
+  #weather-panel .hour .p { font-size: 13px; }
+
+  /* ferries */
+  #ferry-panel { padding-top: 16px; padding-bottom: 12px; }
+  #ferry-panel h2 { margin-bottom: 10px; }
+  #ferry-panel .line-card { padding: 10px 16px; margin-bottom: 10px; border-radius: 16px; }
+  #ferry-panel .line-card:last-child { margin-bottom: 0; }
+  .line-badge { font-size: 17px; }
+  .lc-top { gap: 10px; }
+  .lc-top .dest { font-size: 19px; }
+  .lc-top .mins { font-size: 40px; }
+  .lc-top .mins small { font-size: 17px; }
+  .lc-sub, .lc-sub .leave { font-size: 16px; }
+  .lc-sub { margin-top: 2px; }
+  #ferry-panel .later { margin-top: 8px; gap: 8px; }
+  #ferry-panel .later span { font-size: 16px; padding: 4px 10px; }
+  #ferry-panel .f-alert { font-size: 15px; padding: 8px 12px; margin-bottom: 10px; }
+  #ferry-panel .f-alert .src { font-size: 13px; }
+
+  /* header */
+  .icon-btn { width: 60px; height: 60px; }
+  .icon-btn svg.i { width: 28px; height: 28px; }
+  .status { font-size: 15px; }
+  .alert { font-size: 20px; padding: 12px 20px; }
+
+  /* music */
+  .music { gap: 12px; }
+  .start { font-size: 16px; padding: 11px 18px; }
+  .player { padding: 18px; }
+  .p-head { font-size: 15px; }
+  .p-head b { font-size: 17px; }
+  .art { width: 112px; height: 112px; border-radius: 14px; }
+  .np { gap: 18px; }
+  .np .title { font-size: 22px; }
+  .np .artist { font-size: 17px; margin-top: 4px; }
+  .controls { gap: 24px; margin: 18px 0 8px; }
+  .controls button { width: 66px; height: 66px; }
+  .controls button.main { width: 78px; height: 78px; }
+  .controls button svg.i { width: 26px; height: 26px; }
+  .controls button.main svg.i { width: 30px; height: 30px; }
+  .vol { margin-top: 10px; }
+  .vol .vname { font-size: 15px; width: 86px; }
+  .vol input { height: 34px; }
+  .sources { gap: 8px; margin-top: 14px; }
+  .sources button { font-size: 16px; padding: 10px 16px; }
+  .player.slim { padding: 12px 18px; font-size: 16px; }
+  .player.slim .muted { font-size: 15px; }
+
+  /* home */
+  #home-panel { padding-left: 18px; padding-right: 18px; }
+  #home-panel .tiles { gap: 10px; }
+  #home-panel .tile { min-height: 78px; padding: 12px 16px; gap: 12px; border-radius: 18px; }
+  #home-panel .tile .ic svg.i { width: 28px; height: 28px; }
+  #home-panel .tile .nm { font-size: 17px; }
+  #home-panel .tile .st { font-size: 14px; margin-top: 2px; }
+  .room-h { font-size: 14px; margin: 10px 2px 0; }
+  #home-panel .tile.wide:not(.wide-row) { min-height: 92px; }
+  #home-panel .climate .target { font-size: 38px; min-width: 86px; }
+  #home-panel .climate button { width: 58px; height: 58px; }
+  #home-panel .tile.adjustable::after { top: 11px; right: 12px; }
+}

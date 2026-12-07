@@ -6,8 +6,9 @@
 |---|---|
 | ![Wi-Fi QR](docs/screenshot-share.png) | ![Night](docs/screenshot-night.png) |
 
-A full-screen dashboard for a wall-mounted iPad, in three columns:
-- **Left, weather and ferries.**
+A full-screen dashboard for a wall-mounted iPad, laid out for the **iPad Pro 12.9" (3rd gen) in landscape** (1366 × 1024). Other screen sizes and portrait still work, with a more compact layout. Three columns:
+- **Left, three tiles: time and date, weather, ferries.**
+  - **Time and date:** large, at the top.
   - **Weather:** current conditions, the next 6 hours, and rain for the next 2 hours in 5-minute steps.
   - **Ferries:** live GVB departures from NDSM (F7 to Centraal, F4 to Pontsteiger), with delays, disruption alerts and "leave in N min".
 - **Middle, music.**
