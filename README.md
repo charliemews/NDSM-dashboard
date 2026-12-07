@@ -2,9 +2,9 @@
 
 ![Dashboard on an iPad](docs/screenshot-ipad.png)
 
-| Wi-Fi QR code | Night screensaver |
+| Wi-Fi QR code | Screensaver |
 |---|---|
-| ![Wi-Fi QR](docs/screenshot-share.png) | ![Night](docs/screenshot-night.png) |
+| ![Wi-Fi QR](docs/screenshot-share.png) | ![Screensaver](docs/screenshot-screensaver.png) |
 
 A full-screen dashboard for a wall-mounted iPad, laid out for the **iPad Pro 12.9" (3rd gen) in landscape** (1366 × 1024). Other screen sizes and portrait still work, with a more compact layout. Three columns:
 - **Left, three tiles: time and date, weather, ferries.**
@@ -21,7 +21,7 @@ A full-screen dashboard for a wall-mounted iPad, laid out for the **iPad Pro 12.
 - **Right, home controls**, grouped by room with Living room first. This column also has the washing machine status, which shows a green banner when the wash is done.
 - **Wi-Fi QR button** at the top right of the Home tile: guests scan it to join the Wi-Fi.
 - **Bottom of the Home tile:** alerts (like the washing machine being done) and any data errors.
-- **Screensaver:** a calm clock screen after a few idle minutes, much dimmer at night.
+- **Screensaver:** a calm, dim clock screen after a few idle minutes, the same day and night.
 
 It runs as a Home Assistant add-on on the Raspberry Pi, next to Home Assistant. Ferries and weather need no API keys.
 
@@ -104,7 +104,7 @@ What to fill in:
 
 The older approach, a ▶ button that runs an iPad Shortcut (`musicShortcuts`), still works, but iPadOS asks for permission each time.
 
-**Dark screen at night (optional).** A web page can't change the screen brightness, so the night screensaver only goes nearly black. For a really dark screen:
+**Dark screen at night (optional).** A web page can't change the screen brightness, so the screensaver only goes nearly black. For a really dark screen:
 - [ ] Shortcuts → Automation → **+** → Time of Day 23:00 → **Run Immediately** → action **Set Brightness** 5%.
 - [ ] A second automation at 07:00 → Set Brightness 60%.
 
@@ -133,9 +133,7 @@ The older approach, a ▶ button that runs an iPad Shortcut (`musicShortcuts`), 
 | `ferry.lines` | Order of the ferry lines on screen, e.g. `["F7", "F4"]`. |
 | `ferry.walkMinutes` | Your walk to the pier, for "Leave in N min". `0` hides it. |
 | `ferry.timingPointCodes` | OVapi stop code(s) of the ferry stop. Leave empty for the NDSM pier (`30009902`). |
-| `screensaver.idleMinutes` | Daytime screensaver after this many minutes without a touch. `0` turns it off. Default 10. |
-| `screensaver.nightStart` / `nightEnd` | When night mode applies (default 23:00–07:00). |
-| `screensaver.nightIdleMinutes` | Screensaver delay at night. Default 1. |
+| `screensaver.idleMinutes` | Screensaver after this many minutes without a touch. `0` turns it off. Default 10. |
 | `music` | Speakers, in display order (main speaker first). Each has `entity`, `name` and `icon`. Use the **Music Assistant** entity, so the dashboard shows and controls what Music Assistant plays. For the KEF, add `"sourceEntity"` with the **KEF Connector** entity: the input picker (Wi-Fi, Aux/Record player…) uses that one. Add `"secondary": true` to show a speaker as a slim volume row unless it's playing. |
 | *(Browse)* | No config needed: it uses the Music Assistant speakers in `music`. "Recently played" lists what you started from the dashboard (kept in `recent.json` next to `config.json`); below it are your Music Assistant playlists. The speakers you pick are remembered on the iPad. |
 | `musicStart` | Start-music buttons (Music Assistant): `{ "name": "Dinner", "media": "playlist name", "players": ["media_player.<kef>", "media_player.<bathroom>"], "volume": 0.3, "icon": "play" }`. The first player leads; the others join it. `media` is a playlist name as Music Assistant shows it (or a URI); leave it out to resume what was playing. Optional: `"type"` (`playlist`, `album`, `artist`, `track` or `radio`; default `playlist`) and `"radio": true` to keep playing similar music afterwards. |
@@ -195,9 +193,9 @@ The `icon` of a tile, speaker or music button is the name of a line icon:
 - **Starting music:** the ▶ buttons go through Music Assistant, which plays Apple Music to the speakers over AirPlay. Music Assistant's Apple Music support is marked beta. If it acts up, use **Open Apple Music**, Siri or your phone. When music is AirPlayed from a phone, a HomePod sometimes reports less track info.
 
 **Screensaver.**
-- **Daytime:** after `idleMinutes` without a touch, the screen shows a large clock, temperature, rain, the next boats and any alerts.
-- **Now playing:** while music plays, the song, artist and speakers, with a small dimmed cover (no cover at night). Paused music isn't shown.
-- **Night:** much dimmer, without the date.
+- **When:** after `idleMinutes` without a touch, day or night, the screen shows a large clock, temperature, rain, the next boats and any alerts.
+- **Now playing:** while music plays, the song, artist and speakers, with a small dimmed cover. Paused music isn't shown.
+- **One look:** the same dim screen day and night (older `nightStart`, `nightEnd` and `nightIdleMinutes` settings are ignored).
 - **Built to stay dark:** pure black, dim warm text, no filled shapes (ferry lines and alerts are coloured text only), and it fades in.
 - **Waking it:** tap anywhere.
 - **Content position:** it drifts slowly to a new spot every minute so nothing sits on the same pixels all night.

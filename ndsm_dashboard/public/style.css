@@ -196,12 +196,8 @@ h3 { margin: 18px 0 8px; font-size: 14px; color: var(--muted); font-weight: 600;
 .s-np-title span { color: #8a8378; }
 .s-np-where { display: flex; align-items: center; gap: 6px; font-size: 17px; color: #8a8378; margin-top: 2px; }
 .s-np-where svg.i { width: 16px; height: 16px; color: #b97a5c; }
-#saver.ambient .saver-inner { opacity: .8; }
-/* night: only the essentials, very dim */
-#saver.night .saver-inner { opacity: .32; }
-#saver.night .s-clock { font-size: 160px; font-weight: 200; }
-#saver.night .s-date { display: none; }
-#saver.night .s-np img { display: none; }
+/* one look for day and night: dim enough for a dark room, still readable in daylight */
+.saver-inner { opacity: .6; }
 
 /* speaker inputs */
 .sources { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }

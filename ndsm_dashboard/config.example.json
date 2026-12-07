@@ -15,10 +15,7 @@
     "walkMinutes": 6
   },
   "screensaver": {
-    "idleMinutes": 10,
-    "nightStart": "23:00",
-    "nightEnd": "07:00",
-    "nightIdleMinutes": 1
+    "idleMinutes": 10
   },
   "music": [
     {

@@ -734,37 +734,22 @@
   $('music').addEventListener('pointerup', () => endSlide(false));
   $('music').addEventListener('pointercancel', () => endSlide(true));
 
-  // ------------------------------------------------------------ screensaver: comes on when idle, darker at night
+  // ------------------------------------------------------------ screensaver: one look, day and night
   // iPadOS doesn't let a web page change the backlight, so the screensaver dims by going
   // near-black. For a truly dark screen at night, see the Shortcuts tip in the README.
   let lastTouch = Date.now();
-  let saverMode = null; // null | 'ambient' | 'night'
-  const minutesOf = (hhmm) => { const [h, m] = String(hhmm).split(':').map(Number); return h * 60 + (m || 0); };
-  function isNight() {
-    const sc = cfg.screensaver || {};
-    const start = minutesOf(sc.nightStart || '23:00'), end = minutesOf(sc.nightEnd || '07:00');
-    const p = new Intl.DateTimeFormat('en-GB', { timeZone: TZ, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date()).split(':').map(Number);
-    const now = p[0] * 60 + p[1];
-    return start > end ? now >= start || now < end : now >= start && now < end;
-  }
-  function showSaver(mode) {
+  let saverMode = null; // null | 'on'
+  function showSaver() {
     closeShare();
-    saverMode = mode;
-    $('saver').className = mode;
+    saverMode = 'on';
     $('saver').hidden = false;
     renderSaver();
   }
   function hideSaver() { saverMode = null; $('saver').hidden = true; lastTouch = Date.now(); }
   function checkIdle() {
-    const sc = cfg.screensaver || {};
-    const night = isNight();
-    if (saverMode) {
-      const m = night ? 'night' : 'ambient';
-      if (m !== saverMode) showSaver(m);
-      return;
-    }
-    const limit = night ? (sc.nightIdleMinutes ?? 1) : (sc.idleMinutes ?? 10);
-    if (limit > 0 && Date.now() - lastTouch >= limit * 60e3) showSaver(night ? 'night' : 'ambient');
+    if (saverMode) return;
+    const limit = (cfg.screensaver || {}).idleMinutes ?? 10;
+    if (limit > 0 && Date.now() - lastTouch >= limit * 60e3) showSaver();
   }
   function renderSaver() {
     if (!saverMode) return;
