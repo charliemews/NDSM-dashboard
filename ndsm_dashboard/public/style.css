@@ -756,3 +756,13 @@ html.modal-open, html.modal-open body { position: fixed; inset: 0; width: 100%; 
 .bl-btns button svg.i { width: 20px; height: 20px; color: var(--muted); }
 .bl-btns button:active { background: var(--rust-soft); }
 .bl-btns button.busy { opacity: .55; }
+
+/* air purifier: mode buttons in the tile */
+.pur-mode { border: 0; border-radius: 99px; padding: 8px 14px; font: inherit; font-size: 13px; font-weight: 700; background: var(--panel); color: var(--muted); cursor: pointer; }
+.pur-mode.on { background: var(--emerald); color: var(--bg); }
+.pur-mode.busy { opacity: .55; pointer-events: none; }
+
+/* air purifier: mode buttons in the tile */
+.pur-mode { border: 0; border-radius: 99px; padding: 8px 14px; font: inherit; font-size: 13px; font-weight: 700; background: var(--panel); color: var(--muted); cursor: pointer; }
+.pur-mode.on { background: var(--emerald); color: var(--bg); }
+.pur-mode.busy { opacity: .55; pointer-events: none; }

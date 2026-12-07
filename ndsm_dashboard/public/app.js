@@ -363,6 +363,22 @@
       alert: done && !dismissed[t.entity] ? t.name : null };
   }
 
+  // Air purifier: tap to turn on/off; mode buttons (Auto, Sleep...); PM2.5 and allergen index alongside.
+  // Philips allergen index: 1-3 good, 4-6 fair, 7-9 poor, 10-12 very poor.
+  const PRESET_LABEL = { auto: 'Auto', sleep: 'Sleep', medium: 'Medium', turbo: 'Turbo', allergen: 'Allergen', pollution: 'Pollution' };
+  const iaiLevel = (n) => (n <= 3 ? 'good' : n <= 6 ? 'fair' : n <= 9 ? 'poor' : 'very poor');
+  function purifierTile(t, base) {
+    const on = t.state === 'on', a = t.attributes, r = t.readings || {};
+    const num = (x) => (x && Number.isFinite(parseFloat(x.state)) ? parseFloat(x.state) : null);
+    const pm = num(r.pm25), iai = num(r.allergen);
+    const mode = on ? PRESET_LABEL[a.preset_mode] || (a.preset_mode ? String(a.preset_mode).replace(/^./, (c) => c.toUpperCase()) : 'On') : t.state === 'unavailable' ? 'Unavailable' : 'Off';
+    const facts = [mode, pm != null ? `PM2.5 ${pm} ${r.pm25.unit || 'µg/m³'}` : '', iai != null ? `Allergen ${iai} · ${iaiLevel(iai)}` : ''].filter(Boolean).join(' · ');
+    const modes = (a.preset_modes || []).map((m) => `<button class="pur-mode${on && a.preset_mode === m ? ' on' : ''}" data-preset="${esc(m)}">${esc(PRESET_LABEL[m] || m)}</button>`).join('');
+    return `<div class="tile wide-row has-ctl${on ? ' on' : ''}${t.state === 'unavailable' ? ' unavailable' : ''}" ${base} role="button">
+      <div class="ic">${itemIcon(t)}</div><div><div class="nm">${esc(t.name)}</div><div class="st">${esc(facts)}</div></div>
+      ${modes ? `<div class="wash-ctl">${modes}</div>` : ''}</div>`;
+  }
+
   // Taps show their result straight away; Home Assistant can take a second or two to report the new
   // state, so until it does (or 6 s pass) the tile keeps showing what you asked for.
   const expect = {}; // entity -> { state, until }
@@ -387,6 +403,7 @@
       const unavailable = st === 'unavailable' ? ' unavailable' : '';
       const base = `data-entity="${esc(t.entity)}" data-kind="${kind}"`;
       if (kind === 'appliance') { const a = applianceTile(t, base); if (a.alert) alerts.push(a.alert); return a.html; }
+      if (kind === 'purifier') return purifierTile(t, base);
       if (kind === 'climate') {
         const target = t.attributes.temperature ?? '--';
         const cur = t.attributes.current_temperature;
@@ -680,6 +697,11 @@
       if (!step) return;
       const target = Number(t.attributes.temperature || 20) + Number(step);
       return act(entity, 'set_temperature', target, tile);
+    }
+    if (kind === 'purifier') {
+      const m = ev.target.closest('[data-preset]');
+      if (m) return act(entity, 'preset', m.dataset.preset, m);
+      return act(entity, 'toggle', null, tile);
     }
     if (kind === 'appliance') {
       if (ev.target.closest('[data-wash-pick]')) { washPick = washPick === entity ? null : entity; return renderHome(lastHome); }

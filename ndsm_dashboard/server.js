@@ -258,8 +258,10 @@ const allowed = new Set([...tiles.filter((t) => t.kind !== 'appliance').flatMap(
 // entities the dashboard may read (appliance tiles also read a remaining-time sensor)
 // appliance controls (e.g. the LG washer): { operation, remoteStart, delayedEnd, readyAt } entity IDs
 const ctl = (t) => (t.kind === 'appliance' && t.controls && typeof t.controls === 'object' ? t.controls : null);
+// purifier tiles: { "sensors": { "pm25": "sensor.…", "allergen": "sensor.…" } } shown alongside the fan
+const readings = (t) => (t.kind === 'purifier' && t.sensors && typeof t.sensors === 'object' ? t.sensors : null);
 const readable = new Set([...tiles.flatMap((t) => [...members(t), t.remainingEntity, t.totalEntity, t.doneEvent,
-  ...Object.values(ctl(t) || {})].filter((e) => typeof e === 'string')), ...musicEntities, ...indoorEntities()]);
+  ...Object.values(ctl(t) || {}), ...Object.values(readings(t) || {})].filter((e) => typeof e === 'string')), ...musicEntities, ...indoorEntities()]);
 const demoStart = Date.now();
 const demoWasher = {}; // demo: entity -> 'pause' | 'reserved' after Pause / Ready by
 const demoState = Object.fromEntries(tiles.flatMap((t) => members(t).map((e) => [e, demoInitial(t)])));
@@ -282,6 +284,7 @@ const artPaths = new Map(); // entity -> HA artwork path, for /api/art
 function demoInitial(t) {
   const d = t.entity.split('.')[0];
   if (t.kind === 'appliance') return { state: 'running', attributes: {} };
+  if (t.kind === 'purifier') return { state: 'on', attributes: { preset_modes: ['auto', 'medium', 'turbo', 'sleep'], preset_mode: 'auto' } };
   if (d === 'climate') return { state: 'heat', attributes: { current_temperature: 20.5, temperature: 21 } };
   if (d === 'sensor') return { state: t.demoValue ?? '21.3', attributes: { unit_of_measurement: t.unit || '°C' } };
   if (d === 'cover') return { state: 'open', attributes: { current_position: 100, supported_features: 15 } };
@@ -381,6 +384,9 @@ async function homeState() {
         entity: e, name: states[e]?.attributes?.friendly_name || e, state: states[e]?.state ?? 'unavailable',
         position: states[e]?.attributes?.current_position ?? null })) } : {}),
       // finished: the appliance's "complete" event (an event entity: its state is when it last fired)
+      ...(readings(t) ? { readings: Object.fromEntries(Object.entries(readings(t)).map(([k, e]) => [k,
+        HA_LIVE ? { state: states[e]?.state, unit: states[e]?.attributes?.unit_of_measurement }
+          : { state: k === 'pm25' ? '4' : '2', unit: k === 'pm25' ? 'µg/m³' : undefined }])) } : {}),
       finished: t.doneEvent && (t.doneEventTypes || []).includes(states[t.doneEvent]?.attributes?.event_type) && Date.parse(states[t.doneEvent]?.state)
         ? { at: states[t.doneEvent].state } : undefined,
       ...(ctl(t) ? { controls: {
@@ -710,6 +716,14 @@ async function coverPosition(entity, value) {
 
 async function homeAction(entity, action, value, single = false) {
   if (action === 'appliance') return applianceAction(entity, value);
+  if (action === 'preset') {
+    // purifier mode (auto, sleep, turbo...): only one of the fan's own preset modes
+    if (!allowed.has(entity) || !entity.startsWith('fan.')) throw new Error('Not a fan: ' + entity);
+    const modes = HA_LIVE ? (await haFetch('/api/states/' + entity)).attributes?.preset_modes || [] : demoState[entity].attributes.preset_modes;
+    if (!modes.includes(value)) throw new Error('Unknown mode ' + value);
+    if (HA_LIVE) return void await haFetch('/api/services/fan/set_preset_mode', { method: 'POST', body: JSON.stringify({ entity_id: entity, preset_mode: value }) });
+    Object.assign(demoState[entity], { state: 'on' }); demoState[entity].attributes.preset_mode = value; return;
+  }
   if (action === 'room_lights') return roomLights(String(value?.room || ''), Boolean(value?.on));
   if (!allowed.has(entity)) throw new Error('Entity not in config: ' + entity);
   if (action === 'position') return coverPosition(entity, value);
