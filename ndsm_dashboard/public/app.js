@@ -1050,8 +1050,10 @@
     const p = musicData.find((x) => x.entity === entity);
     if (!p || !p.sources || p.sources.length < 2) return;
     infoLine = null;
-    const power = p.power !== undefined ? `<button class="ls-power${p.power === 'on' ? ' on' : ''}" id="spk-power" aria-label="On or off">${icon('power')}</button>` : '';
-    openInfo(`<div class="is-head spk-head"><div class="is-title">${esc(p.name)}</div>${power}</div><div class="is-sub" id="spk-state">${p.power === 'on' ? 'On' : p.power ? 'Off' : 'Input'}</div><div id="inputs-list" class="inputs-list">${srcRow(p)}</div>`);
+    // a speaker that can't be woken over the network (the Freestyle): the button only turns it off
+    const noWake = p.canPowerOn === false && p.power !== 'on';
+    const power = p.power !== undefined ? `<button class="ls-power${p.power === 'on' ? ' on' : ''}" id="spk-power" aria-label="On or off"${noWake ? ' disabled' : ''}>${icon('power')}</button>` : '';
+    openInfo(`<div class="is-head spk-head"><div class="is-title">${esc(p.name)}</div>${power}</div><div class="is-sub" id="spk-state">${p.power === 'on' ? 'On' : p.power ? (noWake ? 'Off · switch it on with its remote' : 'Off') : 'Input'}</div><div id="inputs-list" class="inputs-list">${srcRow(p)}</div>`);
     inputsFor = entity;
   }
   let powerAsked = 0; // just tapped: keep showing what was asked until the speaker reports it (or 8 s pass)

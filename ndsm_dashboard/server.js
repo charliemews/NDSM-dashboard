@@ -391,6 +391,8 @@ async function homeState() {
         source: src.source, sources: src.source_list || [],
         // the speaker's own power (the KEF Connector's on/off), where its inputs come from a separate entity
         power: m.sourceEntity ? states[m.sourceEntity]?.state : undefined,
+        // whether it can be switched on from here (media_player TURN_ON = 128); the Samsung Freestyle can't
+        canPowerOn: m.sourceEntity ? Boolean((states[m.sourceEntity]?.attributes?.supported_features || 0) & 128) : undefined,
         volume: a.volume_level, muted: a.is_volume_muted,
         group: (a.group_members || []).filter((e) => music.some((x) => x.entity === e)),
         duration: a.media_duration, position: a.media_position, positionAt: a.media_position_updated_at,
