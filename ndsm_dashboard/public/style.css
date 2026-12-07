@@ -38,12 +38,13 @@ body { display: flex; flex-direction: column;
 
 /* left column runs full height: clock, weather, ferries as three tiles.
    the bar (alerts, status, Wi-Fi QR) sits under music and home. */
-main { flex: 1; min-height: 0; display: grid; grid-template-columns: 0.95fr 2.4fr; gap: 14px; }
+/* three equal columns: the left one is exactly a third of the width, less the gaps */
+main { --gap: 14px; flex: 1; min-height: 0; display: grid; grid-template-columns: calc((100% - 2 * var(--gap)) / 3) minmax(0, 1fr); gap: var(--gap); }
 .info-col { display: flex; flex-direction: column; gap: 14px; min-height: 0; }
 .info-col .panel { flex: 0 1 auto; }
 #ferry-panel { flex: 1 1 auto; }
 .right-col { display: flex; flex-direction: column; gap: 14px; min-height: 0; min-width: 0; }
-.right-panels { flex: 1; min-height: 0; display: grid; grid-template-columns: 0.9fr 1.5fr; gap: 14px; }
+.right-panels { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--gap); }
 .bar { display: flex; justify-content: space-between; align-items: center; gap: 14px; min-height: 52px; }
 .alerts { justify-content: flex-start; }
 
@@ -233,8 +234,8 @@ h3 { margin: 18px 0 8px; font-size: 14px; color: var(--muted); font-weight: 600;
 #ferry-panel .later span { font-size: 13px; padding: 3px 8px; background: var(--panel); }
 #ferry-panel .f-alert { font-size: 13px; padding: 8px 10px; margin-bottom: 8px; }
 
-/* home is the main column: three tiles across when there's room */
-#home-panel .tiles { grid-template-columns: repeat(3, 1fr); gap: 8px; }
+/* home: two tiles across (the columns are equal thirds) */
+#home-panel .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 #home-panel .tile { min-height: 60px; padding: 10px 12px; gap: 10px; border-radius: 16px; }
 #home-panel .tile .ic { font-size: 22px; }
 #home-panel .tile .nm { font-size: 14px; line-height: 1.2; }
@@ -246,6 +247,7 @@ h3 { margin: 18px 0 8px; font-size: 14px; color: var(--muted); font-weight: 600;
 /* thermostat as one row: name on the left, − 21° + on the right */
 #home-panel .tile.wide:not(.wide-row) { flex-direction: row; align-items: center; justify-content: space-between; min-height: 76px; grid-column: 1 / -1; }
 #home-panel .tile.wide .nm .st { display: block; margin-top: 2px; }
+#home-panel .tile.wide:not(.wide-row) > .nm { white-space: nowrap; min-width: 0; }
 #home-panel .climate { gap: 14px; }
 #home-panel .climate .target { min-width: 72px; text-align: center; }
 #home-panel .climate button { width: 48px; height: 48px; }
@@ -382,7 +384,7 @@ button.start { border: 0; font-family: inherit; cursor: pointer; }
   body { padding: max(22px, env(safe-area-inset-top)) max(26px, env(safe-area-inset-right)) max(22px, env(safe-area-inset-bottom)) max(26px, env(safe-area-inset-left)); gap: 18px; }
   main, .right-col, .right-panels { gap: 18px; }
   .info-col { gap: 16px; }
-  main { grid-template-columns: 1fr 2.45fr; }
+  main { --gap: 18px; }
   h2, .panel.compact h2 { font-size: 24px; margin-bottom: 12px; }
   .panel, .panel.compact { padding: 20px 22px 18px; }
 
@@ -455,13 +457,14 @@ button.start { border: 0; font-family: inherit; cursor: pointer; }
   /* home */
   #home-panel { padding-left: 18px; padding-right: 18px; }
   #home-panel .tiles { gap: 10px; }
-  #home-panel .tile { min-height: 78px; padding: 12px 16px; gap: 12px; border-radius: 18px; }
+  #home-panel .tile { min-height: 70px; padding: 10px 16px; gap: 12px; border-radius: 18px; }
   #home-panel .tile .ic svg.i { width: 28px; height: 28px; }
   #home-panel .tile .nm { font-size: 17px; }
   #home-panel .tile .st { font-size: 14px; margin-top: 2px; }
-  .room-h { font-size: 14px; margin: 10px 2px 0; }
-  #home-panel .tile.wide:not(.wide-row) { min-height: 92px; }
-  #home-panel .climate .target { font-size: 38px; min-width: 86px; }
-  #home-panel .climate button { width: 58px; height: 58px; }
+  .room-h { font-size: 14px; margin: 6px 2px -2px; }
+  #home-panel .tile.wide:not(.wide-row) { min-height: 84px; }
+  #home-panel .climate { gap: 8px; }
+  #home-panel .climate .target { font-size: 36px; min-width: 76px; }
+  #home-panel .climate button { width: 52px; height: 52px; }
   #home-panel .tile.adjustable::after { top: 11px; right: 12px; }
 }
