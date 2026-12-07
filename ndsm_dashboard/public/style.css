@@ -803,3 +803,15 @@ html.modal-open, html.modal-open body { position: fixed; inset: 0; width: 100%; 
 .s-big, .s-sunset, .s-fl { justify-content: center; }
 .s-np { flex-direction: column; align-items: center; gap: 12px; text-align: center; }
 .s-np-where { justify-content: center; }
+
+/* switch guide sheet (info button on the Home heading) */
+.icon-btn.h-btn:not([hidden]) ~ .icon-btn.h-btn { margin-left: 10px; }
+.is-card.wide { width: min(820px, 94vw); }
+.sg-sw { border-top: 1px solid var(--edge); padding: 14px 0 6px; }
+.sg-name { font-family: var(--serif); font-size: 22px; margin-bottom: 8px; }
+.sg-name span { font-family: -apple-system, BlinkMacSystemFont, sans-serif; font-size: 13px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--emerald); margin-left: 8px; }
+.sg-row { display: grid; grid-template-columns: 120px 1fr; gap: 14px; padding: 8px 0; }
+.sg-row + .sg-row { border-top: 1px dashed var(--edge); }
+.sg-btn { font-weight: 700; font-size: 16px; }
+.sg-acts { display: grid; gap: 4px; font-size: 16px; line-height: 1.35; }
+.sg-acts b { display: inline-block; min-width: 112px; color: var(--muted); font-weight: 600; font-size: 14px; text-transform: uppercase; letter-spacing: .04em; }
