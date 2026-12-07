@@ -663,3 +663,8 @@ button.line-card:active { transform: scale(.98); }
 .wk-txt .wind-arrow { display: inline-flex; margin-top: 0; vertical-align: -2px; margin-right: 3px; }
 .wk-txt .wind-arrow svg.i { width: 13px; height: 13px; }
 .wk-txt .wk-wind { white-space: nowrap; font-weight: inherit; }
+/* Search popup: the page stays put while the keyboard is up */
+html.modal-open, html.modal-open body { position: fixed; inset: 0; width: 100%; overflow: hidden; }
+#music-browse, #music-browse .mb-results { overscroll-behavior: contain; }
+#music-browse .mb-shelf { overscroll-behavior-x: contain; overscroll-behavior-y: auto; }
+#music-browse .mb-card { max-height: calc(100% - 5vh - 12px); }

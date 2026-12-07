@@ -753,10 +753,50 @@
       `<button class="mb-chip${chosen.includes(m.entity) ? ' on' : ''}" data-sp="${esc(m.entity)}">${esc(m.name)}</button>`).join('');
     $('mb-q').value = '';
     $('music-browse').hidden = false;
+    document.documentElement.classList.add('modal-open');
+    fitBrowse();
     $('mb-q').focus(); // still inside the tap, so iPadOS brings the keyboard up
     loadBrowse('');
   }
-  function closeBrowse() { $('music-browse').hidden = true; $('mb-q').blur(); }
+  function closeBrowse() {
+    $('music-browse').hidden = true; $('mb-q').blur();
+    document.documentElement.classList.remove('modal-open');
+    window.scrollTo(0, 0);
+  }
+  // With the keyboard up, iPadOS shrinks only the visible area and lets the page
+  // underneath scroll. Keep the popup inside the visible area, keep the page still,
+  // and only let the results list scroll.
+  function fitBrowse() {
+    const vv = window.visualViewport;
+    const el = $('music-browse');
+    if (!vv || el.hidden) return;
+    el.style.top = `${vv.offsetTop}px`;
+    el.style.height = `${vv.height}px`;
+    el.style.bottom = 'auto';
+  }
+  if (window.visualViewport) {
+    visualViewport.addEventListener('resize', fitBrowse);
+    visualViewport.addEventListener('scroll', fitBrowse);
+  }
+  window.addEventListener('scroll', () => {
+    if (!$('music-browse').hidden && window.scrollY) window.scrollTo(0, 0);
+  });
+  // Block drags that would move the page: allow them only inside a list that can
+  // still scroll in that direction.
+  let touchY = 0, touchX = 0;
+  $('music-browse').addEventListener('touchstart', (e) => {
+    touchY = e.touches[0].clientY; touchX = e.touches[0].clientX;
+  }, { passive: true });
+  $('music-browse').addEventListener('touchmove', (e) => {
+    const dy = e.touches[0].clientY - touchY, dx = e.touches[0].clientX - touchX;
+    if (Math.abs(dx) > Math.abs(dy) && e.target.closest('.mb-shelf')) return; // sideways shelf
+    const list = e.target.closest('.mb-results');
+    if (list && list.scrollHeight > list.clientHeight) {
+      const atTop = list.scrollTop <= 0, atEnd = list.scrollTop + list.clientHeight >= list.scrollHeight - 1;
+      if (!(atTop && dy > 0) && !(atEnd && dy < 0)) return;
+    }
+    e.preventDefault();
+  }, { passive: false });
   async function loadBrowse(q) {
     const seq = ++browseSeq;
     $('mb-results').classList.add('loading');
