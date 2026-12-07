@@ -200,8 +200,8 @@
     if (hour >= 4) d.setUTCDate(d.getUTCDate() + 1);
     return localEpoch(d.toISOString().slice(0, 10), '04:00');
   }
-  function openInfo(html) { $('info-card').classList.remove('wide'); $('info-card').innerHTML = html; $('info-sheet').hidden = false; $('info-card').scrollTop = 0; }
-  function closeInfo() { $('info-sheet').hidden = true; infoLine = null; scenesRoom = null; }
+  function openInfo(html) { alertsOpen = false; $('info-card').classList.remove('wide'); $('info-card').innerHTML = html; $('info-sheet').hidden = false; $('info-card').scrollTop = 0; }
+  function closeInfo() { $('info-sheet').hidden = true; infoLine = null; scenesRoom = null; alertsOpen = false; }
   let infoLine = null; // which ferry line the open timetable shows, so it can refresh
   $('info-sheet').addEventListener('click', (e) => { if (e.target.id === 'info-sheet') closeInfo(); });
 
@@ -608,7 +608,8 @@
     for (const x of [...(h.tiles || []), ...(h.music || [])]) {
       if (x.state !== 'unavailable') continue;
       offNow.add(x.entity);
-      offlineSince[x.entity] = offlineSince[x.entity] || { at: Date.now(), name: x.name };
+      // "Bulb in Anh's office": tile names are short, so say which room
+      offlineSince[x.entity] = offlineSince[x.entity] || { at: Date.now(), name: x.room && x.room !== 'Other' ? `${x.name} in ${x.room}` : x.name };
     }
     for (const id of Object.keys(offlineSince)) if (!offNow.has(id)) delete offlineSince[id];
     renderAlerts();
@@ -925,9 +926,10 @@
   // since on the dashboard the message already shows in the ferries tile)
   // Screensaver notifications, beside the clock. Most important first: a finished washer, rain
   // that's about to start, ferry disruption, the washer's progress, then anything that's stopped working.
-  function alertsHTML() {
-    const card = (cls, ic, title, sub, frac) => `<div class="alert ${cls}">${icon(ic)}<div class="a-txt"><div class="a-t">${title}</div>${sub ? `<div class="a-s">${sub}</div>` : ''}${
-      frac != null ? `<div class="a-bar"><i style="width:${Math.round(Math.min(1, Math.max(0, frac)) * 100)}%"></i></div>` : ''}</div></div>`;
+  function alertsHTML() { return alertItems().map((x) => x.html).join(''); }
+  function alertItems() {
+    const card = (cls, ic, title, sub, frac) => ({ cls, html: `<div class="alert ${cls}">${icon(ic)}<div class="a-txt"><div class="a-t">${title}</div>${sub ? `<div class="a-s">${sub}</div>` : ''}${
+      frac != null ? `<div class="a-bar"><i style="width:${Math.round(Math.min(1, Math.max(0, frac)) * 100)}%"></i></div>` : ''}</div></div>` });
     const out = homeAlerts.map((a) => a.warn ? card('warn', a.icon, esc(a.warn), esc(a.sub || '')) : a.failed ? card('warn', a.icon, `${esc(a.name)} failed`, '') : card('done', 'circle-check', `${esc(a.name)} is finished`, ''));
     const soon = rainSoon();
     if (soon) out.push(card('rain', 'umbrella', soon.title, soon.sub));
@@ -949,8 +951,26 @@
       off.length === 1 ? 'Not responding in Home Assistant' : esc(off.join(', '))));
     const FEEDS = { Home: "Can't reach Home Assistant", Weather: "Weather isn't updating", Ferries: "Ferry times aren't updating" };
     for (const [k, label] of Object.entries(FEEDS)) if (errors[k] && !/mock|demo/.test(errors[k])) out.push(card('offline', 'wifi-off', label, esc(errors[k])));
-    return out.join('');
+    return out;
   }
+  // The clock panel's notification button: a warning sign while anything is wrong (ferry disruption, a
+  // device offline, a printer problem, a feed down), an "i" for news (finished, rain soon). Tap for the list.
+  let alertsOpen = false;
+  function updateAlertBtn() {
+    const items = alertItems(), btn = $('alert-btn');
+    const news = items.filter((x) => x.cls !== 'running'), bad = news.some((x) => x.cls === 'warn' || x.cls === 'offline');
+    btn.hidden = !news.length;
+    btn.classList.toggle('bad', bad);
+    btn.innerHTML = icon(bad ? 'triangle-alert' : 'info') + (news.length > 1 ? `<b>${news.length}</b>` : '');
+    if (alertsOpen && !$('info-sheet').hidden) $('alerts-list').innerHTML = items.map((x) => x.html).join('') || '<div class="muted">Nothing to report</div>';
+  }
+  $('alert-btn').addEventListener('click', () => {
+    infoLine = null;
+    openInfo('<div class="is-head"><div class="is-title">Notifications</div></div><div class="s-alerts sheet-alerts" id="alerts-list"></div>');
+    alertsOpen = true;
+    updateAlertBtn();
+  });
+  setInterval(updateAlertBtn, 5000);
   // rain within the next 30 minutes (screensaver only): { title: "Rain in 8 min", sub: "from 18:20" }
   const RAIN_WARN_MIN = 30;
   function rainSoon() {
@@ -960,7 +980,7 @@
     return mins <= 0 ? { title: `${rainSummary.kind} starting now`, sub: '' } : { title: `${rainSummary.kind} in ${mins} min`, sub: 'from ' + fmtTime(rainSummary.startsAt) };
   }
   // On the dashboard the washer tile itself shows "Finished", so the banner is only on the screensaver.
-  function renderAlerts() { $('alerts').innerHTML = ''; renderSaver(); }
+  function renderAlerts() { $('alerts').innerHTML = ''; renderSaver(); updateAlertBtn(); }
 
   // ------------------------------------------------------------ music (HomePods, KEF via Home Assistant)
   let dragging = false;
