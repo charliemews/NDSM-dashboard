@@ -299,7 +299,21 @@
       alert: done && !dismissed[t.entity] ? t.name : null };
   }
 
+  // Taps show their result straight away; Home Assistant can take a second or two to report the new
+  // state, so until it does (or 6 s pass) the tile keeps showing what you asked for.
+  const expect = {}; // entity -> { state, until }
+  let lastHome = null;
+  const reached = (want, st) => st === want || (want === 'open' && st === 'opening') || (want === 'closed' && st === 'closing');
+  function expectState(t, state) { expect[t.entity] = { state, until: Date.now() + 6000 }; }
+
   function renderHome(h) {
+    lastHome = h;
+    for (const t of h.tiles) {
+      const x = expect[t.entity];
+      if (!x) continue;
+      if (reached(x.state, t.state) || Date.now() > x.until) delete expect[t.entity];
+      else t.state = x.state;
+    }
     const alerts = [];
     // not connected to Home Assistant: say so in the status line, like mock weather and ferries
     setError('Home', h.mode === 'live' ? null : 'demo data');
@@ -360,6 +374,15 @@
   }
 
   async function act(entity, action, value, el) {
+    // show the result now
+    const list = lastHome ? lastHome.tiles : [];
+    const t = list.find((x) => x.entity === entity);
+    if (t && action === 'toggle') expectState(t, t.state === 'on' ? 'off' : 'on');
+    if (t && (action === 'open' || action === 'close')) expectState(t, action === 'open' ? 'open' : 'closed');
+    if (action === 'room_lights') for (const x of list) if (x.room === value.room && x.entity.startsWith('light.') && x.state !== 'unavailable') expectState(x, value.on ? 'on' : 'off');
+    const quick = Object.keys(expect).length && ['toggle', 'open', 'close', 'room_lights'].includes(action);
+    if (quick && lastHome) renderHome(lastHome);
+    if (quick) [900, 2000, 4000].forEach((ms) => setTimeout(loadHome, ms));
     homeBusy = true;
     if (el) el.classList.add('busy');
     try { renderHome(await api('/api/home/action', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ entity, action, value }) })); }
