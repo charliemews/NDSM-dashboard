@@ -745,8 +745,8 @@ html.modal-open, html.modal-open body { position: fixed; inset: 0; width: 100%; 
 }
 
 /* indoor temperature next to "Home" */
-.h-temp { display: inline-flex; align-items: center; gap: 3px; margin-left: 12px; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif; font-size: 17px; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; letter-spacing: 0; align-self: center; }
-.h-temp svg.i { width: 17px; height: 17px; color: var(--emerald); }
+.h-temp { display: inline-flex; gap: 3px; margin-left: 12px; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif; font-size: 17px; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; letter-spacing: 0; align-items: baseline; align-self: baseline; }
+.h-temp svg.i { width: 16px; height: 16px; color: var(--emerald); align-self: baseline; position: relative; top: 1px; }
 .h-temp[hidden] { display: none; }
 
 /* blinds panel: dark when closed, light when open */
@@ -766,3 +766,7 @@ html.modal-open, html.modal-open body { position: fixed; inset: 0; width: 100%; 
 .pur-mode { border: 0; border-radius: 99px; padding: 8px 14px; font: inherit; font-size: 13px; font-weight: 700; background: var(--panel); color: var(--muted); cursor: pointer; }
 .pur-mode.on { background: var(--emerald); color: var(--bg); }
 .pur-mode.busy { opacity: .55; pointer-events: none; }
+
+/* screensaver: sunset time in the hour before it */
+.s-sunset { display: inline-flex; align-items: center; gap: 8px; color: #e8a76a; white-space: nowrap; }
+.s-info .s-sunset svg.i { width: 26px; height: 26px; color: inherit; flex: none; }

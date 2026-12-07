@@ -1135,6 +1135,10 @@
       const c = weatherData.current, x = wmo(c.weather_code, c.is_day);
       $('s-info').innerHTML = `${x.icon} ${Math.round(c.temperature_2m)}°` +
         (rainSummary && !rainSoon() ? ` · <span class="${rainSummary.wet ? 'rain' : ''}">${esc(rainSummary.text)}</span>` : '');
+      // in the last hour before sunset, when the light over the IJ is best
+      const sunset = weatherData.today && weatherData.today.sunset && new Date(weatherData.today.sunset);
+      const toSunset = sunset ? (sunset - now) / 60e3 : -1;
+      if (toSunset > 0 && toSunset <= 60) $('s-info').innerHTML += ` · <span class="s-sunset">${icon('sunset')} Sunset ${fmtTime(sunset)}</span>`;
     }
     if (ferryData) {
       const nowMs = Date.now(), seen = new Set(), items = [];
