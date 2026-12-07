@@ -209,7 +209,8 @@ async function buienradarRain() {
 
 // ---------------------------------------------------------------- smart home (Home Assistant or demo)
 const ha = { ...(config.homeAssistant || {}) };
-const hasOwnToken = ha.token && !String(ha.token).startsWith('PASTE');
+// (a Music Assistant token pasted here by mistake doesn't count: Home Assistant would refuse it)
+const hasOwnToken = ha.token && !String(ha.token).startsWith('PASTE') && ha.token !== config.musicAssistant?.token;
 // As an add-on, talk to Home Assistant through the Supervisor: no token needed.
 if (IN_ADDON && !hasOwnToken) { ha.url = 'http://supervisor/core'; ha.token = process.env.SUPERVISOR_TOKEN; }
 const HA_LIVE = Boolean(ha.url && ha.token && !String(ha.token).startsWith('PASTE'));
