@@ -613,11 +613,25 @@ function wifiText(item) {
   const sec = item.password ? (item.security || 'WPA') : 'nopass';
   return `WIFI:T:${sec};S:${e(item.ssid)};${item.password ? `P:${e(item.password)};` : ''}${item.hidden ? 'H:true;' : ''};`;
 }
+// Drawn by hand rather than with the library's black-on-white SVG: transparent background so the
+// card's cream shows through, dark green modules with softened corners, and rounded corner "eyes"
+// in emerald. Contrast stays high enough for any phone camera.
 function qrSvg(text) {
-  const qr = qrcode(0, 'M');
+  const qr = qrcode(0, 'Q');
   qr.addData(text);
   qr.make();
-  return qr.createSvgTag({ cellSize: 8, margin: 2, scalable: true });
+  const n = qr.getModuleCount(), q = 2; // q: quiet zone in modules (the card around it is light too)
+  const ink = '#1d2420', eye = '#1d6b4c';
+  const inEye = (r, c) => (r < 7 && c < 7) || (r < 7 && c >= n - 7) || (r >= n - 7 && c < 7);
+  let dots = '';
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
+    if (qr.isDark(r, c) && !inEye(r, c)) dots += `<rect x="${c + q}" y="${r + q}" width="1" height="1" rx=".3"/>`;
+  }
+  const eyeAt = (r, c) => `<rect x="${c + q + 0.5}" y="${r + q + 0.5}" width="6" height="6" rx="1.8" fill="none" stroke="${eye}" stroke-width="1"/>` +
+    `<rect x="${c + q + 2}" y="${r + q + 2}" width="3" height="3" rx=".9" fill="${eye}"/>`;
+  const size = n + 2 * q;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}" shape-rendering="geometricPrecision">` +
+    `<g fill="${ink}">${dots}</g>${eyeAt(0, 0)}${eyeAt(0, n - 7)}${eyeAt(n - 7, 0)}</svg>`;
 }
 const sharePublic = () => share.map((it, i) => ({
   i, type: it.type || 'link', title: it.title || (it.type === 'wifi' ? 'Wi-Fi' : 'Link'), subtitle: it.subtitle || '',
