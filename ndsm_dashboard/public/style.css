@@ -576,3 +576,10 @@ button.start { border: 0; font-family: inherit; cursor: pointer; }
 .room-all svg.i { width: 14px; height: 14px; }
 .room-all.on { background: var(--rust-soft); color: var(--rust-light); }
 .room-all.busy { opacity: .55; pointer-events: none; }
+/* home tiles: columns stay equal; long names wrap instead of pushing the grid past the panel */
+#home-panel .tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+#home-panel .tile { min-width: 0; }
+#home-panel .tile > div:last-child { min-width: 0; }
+.room-h { min-height: 0; margin-bottom: 0; }
+.room-all { padding: 5px 11px; }
+#home-panel .tile:not(.wide):not(.wide-row) .nm { white-space: normal; text-overflow: clip; overflow: visible; overflow-wrap: normal; }
