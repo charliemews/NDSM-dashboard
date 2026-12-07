@@ -37,14 +37,31 @@ header { display: flex; justify-content: space-between; align-items: flex-end; }
 .muted { color: var(--muted); }
 .small { font-size: 13px; font-weight: 400; }
 
-main { flex: 1; min-height: 0; display: grid; grid-template-columns: 0.95fr 0.9fr 1.5fr; gap: 14px; }
+/* left column runs full height: clock, weather, ferries as three tiles.
+   the header (alerts + buttons) sits above music and home only. */
+main { flex: 1; min-height: 0; display: grid; grid-template-columns: 0.95fr 2.4fr; gap: 14px; }
 .info-col { display: flex; flex-direction: column; gap: 14px; min-height: 0; }
 .info-col .panel { flex: 0 1 auto; }
 #ferry-panel { flex: 1 1 auto; }
+.right-col { display: flex; flex-direction: column; gap: 14px; min-height: 0; min-width: 0; }
+.right-panels { flex: 1; min-height: 0; display: grid; grid-template-columns: 0.9fr 1.5fr; gap: 14px; }
+header { align-items: center; min-height: 52px; }
+.alerts { justify-content: flex-start; }
+
+/* clock tile */
+#clock-panel { flex: 0 0 auto; padding: 14px 22px 16px; overflow: hidden; }
+#clock-panel .clock { font-size: 92px; letter-spacing: -2px; line-height: .95; }
+#clock-panel .date { font-size: 22px; color: var(--muted); margin-top: 6px; font-family: var(--serif); }
+#weather-panel { flex: 0 0 auto; }
+
 @media (orientation: portrait) {
-  main { grid-template-columns: 1fr 1.3fr; grid-template-rows: auto 1fr; overflow-y: auto; }
-  .info-col { grid-column: 1 / -1; flex-direction: row; }
+  main { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; overflow-y: auto; }
+  .info-col { flex-direction: row; }
   .info-col .panel, .info-col #ferry-panel { flex: 1 1 0; min-width: 0; }
+  .info-col #clock-panel { flex: 0 0 auto; }
+  #clock-panel .clock { font-size: 64px; }
+  #clock-panel .date { font-size: 18px; }
+  .right-panels { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); }
 }
 .panel { background: var(--panel); border-radius: 22px; padding: 18px 18px 14px; overflow-y: auto; min-height: 0; }
 h2 { margin: 0 0 12px; font-size: 20px; display: flex; gap: 8px; align-items: baseline; }
@@ -195,8 +212,8 @@ h3 { margin: 18px 0 8px; font-size: 14px; color: var(--muted); font-weight: 600;
 #weather-panel .w-temp { font-size: 40px; }
 #weather-panel .details { display: block; margin-top: 4px; font-size: 13px; color: var(--muted); grid-template-columns: none; }
 #weather-panel .details b { color: var(--text); font-weight: 600; }
-#weather-panel .rain-summary { font-size: 15px; margin: 10px 0 6px; }
-#weather-panel .rain-chart { height: 56px; border-radius: 10px; }
+#weather-panel .rain-summary { font-size: 15px; margin: 8px 0 6px; }
+#weather-panel .rain-chart { height: 44px; border-radius: 10px; }
 #weather-panel .hourly { margin-top: 10px; }
 #weather-panel .hour { min-width: 44px; padding: 6px 2px; font-size: 12px; }
 #weather-panel .hour .ic { font-size: 18px; }

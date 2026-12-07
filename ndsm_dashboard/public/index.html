@@ -14,21 +14,14 @@
   <title>Home</title>
 </head>
 <body>
-  <header>
-    <div>
-      <div id="clock" class="clock">--:--</div>
-      <div id="date" class="muted"></div>
-    </div>
-    <div id="alerts" class="alerts"></div>
-    <div class="head-right">
-      <div id="status" class="status muted"></div>
-      <button id="share-btn" class="icon-btn" aria-label="Wi-Fi QR code" hidden></button>
-      <button id="dim-btn" class="icon-btn" aria-label="Dim screen"></button>
-    </div>
-  </header>
 
   <main>
     <div class="info-col">
+      <section class="panel compact" id="clock-panel">
+        <div id="clock" class="clock">--:--</div>
+        <div id="date" class="date"></div>
+      </section>
+
       <section class="panel compact" id="weather-panel">
         <div class="now">
           <div id="w-icon" class="w-icon">·</div>
@@ -50,6 +43,17 @@
       </section>
     </div>
 
+    <div class="right-col">
+    <header>
+      <div id="alerts" class="alerts"></div>
+      <div class="head-right">
+        <div id="status" class="status muted"></div>
+        <button id="share-btn" class="icon-btn" aria-label="Wi-Fi QR code" hidden></button>
+        <button id="dim-btn" class="icon-btn" aria-label="Dim screen"></button>
+      </div>
+    </header>
+
+    <div class="right-panels">
     <section class="panel" id="music-panel">
       <h2>Music</h2>
       <div id="music" class="music"></div>
@@ -59,6 +63,8 @@
       <h2>Home <span class="badge" id="home-mode"></span></h2>
       <div id="tiles" class="tiles"></div>
     </section>
+    </div>
+    </div>
   </main>
 
   <!-- screensaver: idle, night and movie mode. Tap anywhere to wake. -->
