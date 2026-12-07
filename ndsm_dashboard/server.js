@@ -954,6 +954,42 @@ async function albumArt(entity, res) {
   res.end(Buffer.from(await r.arrayBuffer()));
 }
 
+// One command over Home Assistant's websocket API (starting a camera stream has no REST call).
+function haWS(msg) {
+  return new Promise((resolve, reject) => {
+    const base = ha.url.replace(/\/$/, '').replace(/^http/, 'ws');
+    const ws = new WebSocket(base + (/\/core$/.test(base) ? '/websocket' : '/api/websocket'));
+    const done = (fn, v) => { clearTimeout(timer); try { ws.close(); } catch { /* already closed */ } fn(v); };
+    const timer = setTimeout(() => done(reject, new Error('Home Assistant websocket timed out')), 10000);
+    ws.onerror = () => done(reject, new Error('Home Assistant websocket failed'));
+    ws.onmessage = (ev) => {
+      const m = JSON.parse(ev.data);
+      if (m.type === 'auth_required') ws.send(JSON.stringify({ type: 'auth', access_token: ha.token }));
+      else if (m.type === 'auth_ok') ws.send(JSON.stringify({ id: 1, ...msg }));
+      else if (m.type === 'auth_invalid') done(reject, new Error('Home Assistant refused the token'));
+      else if (m.id === 1) m.success ? done(resolve, m.result) : done(reject, new Error(m.error?.message || 'Home Assistant said no'));
+    };
+  });
+}
+// A 3D printer's camera as video: Home Assistant turns the printer's RTSP feed into HLS, which the
+// iPad plays natively. The playlist and segments come through us, so the page needs no HA address or token.
+async function printerStream(entity) {
+  const t = tiles.find((x) => x.entity === entity && printerEntities(x).length);
+  if (!HA_LIVE || !t) throw new Error('No camera');
+  const r = await haWS({ type: 'camera/stream', entity_id: printerIds(t.printer).camera, format: 'hls' });
+  const m = /^\/api\/hls\/(.+)$/.exec(r.url || '');
+  if (!m) throw new Error('No stream');
+  return { url: '/api/printer/hls/' + m[1] };
+}
+async function printerHls(rest, search, res) {
+  if (!HA_LIVE || !/^[A-Za-z0-9_\-]+\/[A-Za-z0-9_\-./]+$/.test(rest) || rest.includes('..')) return send(res, 404, { error: 'not found' });
+  const r = await fetch(ha.url.replace(/\/$/, '') + '/api/hls/' + rest + search,
+    { headers: { Authorization: `Bearer ${ha.token}` }, signal: AbortSignal.timeout(20000) }).catch(() => ({ ok: false, status: 502 }));
+  if (!r.ok) return send(res, r.status || 502, { error: 'stream ended' });
+  res.writeHead(200, { 'Content-Type': r.headers.get('content-type') || 'application/octet-stream', 'Cache-Control': 'no-store' });
+  res.end(Buffer.from(await r.arrayBuffer()));
+}
+
 // A still from a 3D printer's camera (Home Assistant's camera proxy), for the printer window's live view.
 async function printerCamera(entity, res) {
   const t = tiles.find((x) => x.entity === entity && printerEntities(x).length);
@@ -1082,6 +1118,8 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === '/api/weather') return send(res, 200, await weather());
     if (url.pathname === '/api/art') return albumArt(url.searchParams.get('entity'), res);
     if (url.pathname === '/api/printer/camera') return printerCamera(url.searchParams.get('entity'), res);
+    if (url.pathname === '/api/printer/stream') return send(res, 200, await printerStream(url.searchParams.get('entity')));
+    if (url.pathname.startsWith('/api/printer/hls/')) return printerHls(url.pathname.slice('/api/printer/hls/'.length), url.search, res);
     if (url.pathname === '/api/home' && req.method === 'GET') return send(res, 200, await homeState());
     if (url.pathname === '/api/music/browse' && req.method === 'GET') return send(res, 200, await musicBrowse(url.searchParams.get('q') || ''));
     if (url.pathname === '/api/music/play' && req.method === 'POST') {
