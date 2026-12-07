@@ -847,3 +847,4 @@ html.modal-open, html.modal-open body { position: fixed; inset: 0; width: 100%; 
 .sc-wheel { width: 200px; margin: 0; }
 .sc-dis { opacity: .3; pointer-events: none; filter: grayscale(.6); }
 .ls-range.sc-dis::-webkit-slider-thumb { visibility: hidden; }
+.room-all:disabled { opacity: .4; }

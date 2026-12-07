@@ -470,11 +470,12 @@
   // room name, with one button for all its lights: "All off" while any is on, else "All on".
   // A room with scenes also gets a "Scenes" button (lit while one is on) that opens the scenes window.
   function roomHead(room, list, scenes) {
-    const lights = list.filter((t) => t.entity.startsWith('light.') && t.state !== 'unavailable');
-    if (!lights.length) return `<div class="room-h">${esc(room)}</div>`;
+    const all = list.filter((t) => t.entity.startsWith('light.'));
+    if (!all.length) return `<div class="room-h">${esc(room)}</div>`;
+    const lights = all.filter((t) => t.state !== 'unavailable');
     const anyOn = lights.some((t) => t.state === 'on');
     const sceneBtn = scenes && scenes.length ? `<button class="room-all${scenes.some((x) => x.active) ? ' on' : ''}" data-scenes="${esc(room)}">${icon('sparkles')} Scenes</button>` : '';
-    return `<div class="room-h"><span>${esc(room)}</span><div class="room-btns">${sceneBtn}<button class="room-all${anyOn ? ' on' : ''}" data-room="${esc(room)}" data-on="${anyOn ? 0 : 1}">${icon('power')} ${anyOn ? 'All off' : 'All on'}</button></div></div>`;
+    return `<div class="room-h"><span>${esc(room)}</span><div class="room-btns">${sceneBtn}<button class="room-all${anyOn ? ' on' : ''}" data-room="${esc(room)}" data-on="${anyOn ? 0 : 1}"${lights.length ? '' : ' disabled'}>${icon('power')} ${anyOn ? 'All off' : 'All on'}</button></div></div>`;
   }
 
   async function act(entity, action, value, el) {
