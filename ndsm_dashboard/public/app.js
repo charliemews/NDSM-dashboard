@@ -514,8 +514,11 @@
   let pendingPlay = null;
   // every speaker at the bottom: volume, and the KEF's inputs (Wi-Fi, TV, optical...)
   function speakerRow(p) {
-    const status = onInput(p) ? srcLabel(p.source) : STATUS[p.state] || p.state;
-    return `<div class="spk${onInput(p) ? ' on-input' : ''}">${volRow(p, status)}${srcRow(p)}</div>`;
+    // a real input (the KEF on TV, optical...) shows its name; otherwise just the state, never "Music Assistant Queue"
+    const realInput = onInput(p) && (p.sources || []).includes(p.source) && !/music assistant/i.test(p.source);
+    const inGroup = musicData.some((m) => m.group && m.group.length > 1 && m.group.includes(p.entity) && isActive(m));
+    const status = realInput ? srcLabel(p.source) : inGroup && !isActive(p) ? 'In group' : STATUS[p.state] || p.state;
+    return `<div class="spk${realInput ? ' on-input' : ''}">${volRow(p, status)}${srcRow(p)}</div>`;
   }
   // update the panel in place: only cards that changed are replaced, so art and progress don't flicker
   const sansLive = (h) => h.replace(/ data-(pos|at)="[^"]*"/g, '').replace(/<i style="width:[^"]*">/g, '<i>').replace(/<span class="np-el">[^<]*</g, '<span class="np-el"><');

@@ -438,3 +438,7 @@ button.start { border: 0; font-family: inherit; cursor: pointer; }
 .vs-name svg.i { width: 15px; height: 15px; color: var(--emerald); flex: none; }
 .vs-name b { font-weight: 600; }
 .vs-name em { font-style: normal; color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; }
+/* volume bars: the whole track is visible, so you can see where 100% is */
+.vs { background: rgba(255, 255, 255, .06); box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .14); }
+.vs-fill { background: rgba(63, 178, 130, .28); border-radius: 12px 0 0 12px; }
+.spk.on-input .vs { box-shadow: inset 0 0 0 1.5px var(--emerald); }
