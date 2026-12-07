@@ -366,10 +366,20 @@
       }
       if (Number.isFinite(t.progress)) live += `<div class="wash-prog"><i style="width:${Math.min(100, Math.max(0, t.progress))}%"></i></div>`;
     }
+    // a 3D printer: a problem or low filament shows on the tile and the screensaver; press and hold for details
+    const pr = t.printer, extra = [];
+    if (pr && pr.errors.length && t.state !== 'unavailable') {
+      cls += ' warn'; label = 'Needs attention · ' + pr.errors[0];
+      extra.push({ name: t.name, icon: applianceIcon(t), warn: `${t.name} needs attention`, sub: pr.errors[0] });
+    } else if (pr && pr.low) {
+      cls += ' warn'; label += ` · ${pr.low.type || 'filament'} low (${pr.low.remain}%)`;
+      extra.push({ name: t.name, icon: applianceIcon(t), warn: `${t.name}: ${pr.low.type || 'filament'} running low`, sub: `${pr.low.remain}% left${pr.low.slot !== 'External' ? ' in slot ' + pr.low.slot : ''}` });
+    }
+    if (pr) cls += ' adjustable';
     const tag = ctlHTML ? 'div' : 'button'; // controls are buttons, so the tile itself can't be one
     return { html: `<${tag} class="tile wide-row${cls}${ctlHTML ? ' has-ctl' : ''}" ${base}${tag === 'div' ? ' role="button"' : ''}><div class="ic">${itemIcon(t)}</div>
       <div><div class="nm">${esc(t.name)}</div><div class="st">${esc(label)}${live}</div></div>${ctlHTML ? `<div class="wash-ctl">${ctlHTML}</div>` : ''}${pickHTML}</${tag}>`,
-      alert: done && !dismissed[t.entity] ? { name: t.name, failed, icon: applianceIcon(t) } : null, running };
+      alert: done && !dismissed[t.entity] ? { name: t.name, failed, icon: applianceIcon(t) } : null, extra, running };
   }
 
   // Air purifier: a normal tile, tap to turn on/off, press and hold for its modes and air readings.
@@ -405,6 +415,50 @@
       iai != null ? `<div><b>${iai}</b><span>Allergen index · ${iaiLevel(iai)}</span></div>` : ''].join('');
     if ($('pur-modes')) $('pur-modes').innerHTML = (t.attributes.preset_modes || []).map((m) =>
       `<button class="${on && t.attributes.preset_mode === m ? 'on' : ''}" data-preset="${esc(m)}">${esc(PRESET_LABEL[m] || m)}</button>`).join('');
+  }
+
+  // ------------------------------------------------------------ 3D printer window (press and hold the tile)
+  // The print and its preview, temperatures, the AMS spools and any problem. The chamber light is the button.
+  function openPrinter(t) {
+    sheetEntity = t.entity;
+    $('ls-card').classList.add('pr-card');
+    $('ls-card').innerHTML = `
+      <div class="ls-head"><div><div class="ls-name">${esc(t.name)}</div><div class="ls-state" id="ls-state"></div></div>
+        <button class="ls-power" id="pr-light" aria-label="Chamber light">${icon('lightbulb')}</button></div>
+      <div id="pr-body"></div>`;
+    updateSheetHead();
+    $('light-sheet').hidden = false;
+  }
+  const minsLeft = (end) => {
+    const m = Math.max(0, Math.ceil((end - Date.now()) / 60e3));
+    return (m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')} min`) + ' left';
+  };
+  function printerHead(t) {
+    const pr = t.printer, deg = (v) => (v == null ? '–' : Math.round(v) + '°');
+    const pct = Number.isFinite(t.progress) ? Math.round(t.progress) : null;
+    const end = t.remaining && Date.parse(t.remaining.state);
+    const busy = !(t.idleStates || []).includes(t.state) && !finishKey(t);
+    const status = (t.stateLabels || {})[t.state] || String(t.state).replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
+    $('ls-state').textContent = (t.failStates || []).includes(t.state) ? 'Failed' : (t.doneStates || []).includes(t.state) ? 'Finished' : status;
+    $('pr-light').classList.toggle('on', pr.light === 'on');
+    const spool = (x) => `<div class="pr-tray${x.active ? ' on' : ''}${x.empty ? ' empty' : ''}">
+      <i style="background:${x.color && /^#[0-9a-f]{6,8}$/i.test(x.color) ? x.color : 'transparent'}"></i>
+      <b>${esc(x.empty ? 'Empty' : x.type || '')}</b><span>${esc(x.empty ? '' : x.name || '')}</span>
+      <div class="pr-left">${x.remain != null ? `<em style="width:${x.remain}%"></em>` : ''}</div><small>${x.remain != null ? x.remain + '%' : x.empty ? '' : '–'}</small></div>`;
+    $('pr-body').innerHTML = `
+      ${pr.errors.length ? `<div class="pr-err">${icon('triangle-alert')}<div>${pr.errors.map(esc).join('<br>')}</div></div>` : ''}
+      ${busy || pr.task ? `<div class="pr-job">${pr.cover ? `<img src="${esc(pr.cover)}" alt="">` : ''}<div>
+        <div class="pr-task">${esc(pr.task || '')}</div>
+        <div class="pr-sub">${[pct != null ? pct + '%' : '', t.layers && t.layers[1] ? `layer ${t.layers[0]} of ${t.layers[1]}` : '',
+          busy && end ? `${minsLeft(end)} · ready ${fmtTime(end)}` : ''].filter(Boolean).join(' · ')}</div>
+        ${pct != null ? `<div class="wash-prog"><i style="width:${pct}%"></i></div>` : ''}</div></div>` : ''}
+      <div class="pr-temps">
+        <div><b>${deg(pr.nozzle[0])}</b><span>Nozzle${pr.nozzle[1] ? ' · to ' + deg(pr.nozzle[1]) : ''}</span></div>
+        <div><b>${deg(pr.bed[0])}</b><span>Bed${pr.bed[1] ? ' · to ' + deg(pr.bed[1]) : ''}</span></div>
+        <div><b>${deg(pr.chamber)}</b><span>Chamber</span></div></div>
+      ${pr.trays.length ? `<div class="ls-label">AMS${pr.humidity != null ? ` <span>Humidity ${Math.round(pr.humidity)}%</span>` : ''}</div>
+        <div class="pr-ams">${pr.trays.map(spool).join('')}</div>` : ''}
+      ${pr.external ? `<div class="ls-label">External spool</div><div class="pr-ams">${spool(pr.external)}</div>` : ''}`;
   }
 
   // Taps show their result straight away; Home Assistant can take a second or two to report the new
@@ -451,7 +505,7 @@
       const st = t.state;
       const unavailable = st === 'unavailable' ? ' unavailable' : '';
       const base = `data-entity="${esc(t.entity)}" data-kind="${kind}"`;
-      if (kind === 'appliance') { const a = applianceTile(t, base); if (a.alert) alerts.push(a.alert); if (a.running) running.push(a.running); return a.html; }
+      if (kind === 'appliance') { const a = applianceTile(t, base); if (a.alert) alerts.push(a.alert); alerts.push(...(a.extra || [])); if (a.running) running.push(a.running); return a.html; }
       if (kind === 'purifier') return purifierTile(t, base);
       if (kind === 'climate') {
         const target = t.attributes.temperature ?? '--';
@@ -603,6 +657,7 @@
     if (!t) return;
     if (t.entity.startsWith('cover.')) return openBlinds(t);
     if (t.kind === 'purifier') return openPurifier(t);
+    if (t.printer) return openPrinter(t);
     sheetEntity = entity;
     const caps = lightCaps(t), a = t.attributes;
     const bri = brightnessPct(t) ?? 100;
@@ -657,7 +712,7 @@
 
   // the Home heading's fade shows only while tiles are scrolled under it
   $('home-panel').addEventListener('scroll', (e) => e.currentTarget.classList.toggle('scrolled', e.currentTarget.scrollTop > 2), { passive: true });
-  function closeSheet() { sheetEntity = null; $('light-sheet').hidden = true; }
+  function closeSheet() { sheetEntity = null; $('light-sheet').hidden = true; $('ls-card').classList.remove('pr-card'); }
 
   // ------------------------------------------------------------ blinds: press and hold for a position
   // One slider for a single blind. A group gets a slider for all of them and one per blind.
@@ -715,6 +770,7 @@
     }
     if (!t || !$('ls-state')) return;
     if (t.kind === 'purifier') return purifierHead(t);
+    if (t.printer) return printerHead(t);
     const on = t.state === 'on', pct = brightnessPct(t);
     $('ls-state').textContent = t.state === 'unavailable' ? 'Unavailable' : on ? `On${pct != null ? ' · ' + pct + '%' : ''}` : 'Off';
     $('ls-power').classList.toggle('on', on);
@@ -751,6 +807,10 @@
     if (pm) {
       for (const b of $('ls-card').querySelectorAll('[data-preset]')) b.classList.toggle('on', b === pm);
       return act(sheetEntity, 'preset', pm.dataset.preset, pm);
+    }
+    if (ev.target.closest('#pr-light')) {
+      const t = tileByEntity(sheetEntity);
+      if (t && t.printer) { ev.target.closest('#pr-light').classList.toggle('on'); return act(t.printer.lightEntity, 'toggle', null, null); }
     }
     if (ev.target.closest('#ls-power') && tileByEntity(sheetEntity)?.kind === 'purifier') return act(sheetEntity, 'toggle', null, null);
     if (ev.target.closest('#ls-power')) {
@@ -797,7 +857,8 @@
         const hours = Number(w.dataset.washH || 0);
         return act(entity, 'appliance', { op: w.dataset.wash || 'start', hours }, w);
       }
-      if (finishKey(t)) { dismissed[entity] = finishKey(t); localStorage.setItem('dismissed', JSON.stringify(dismissed)); return loadHome(); }
+      if (finishKey(t) && !(dismissed[entity] === finishKey(t))) { dismissed[entity] = finishKey(t); localStorage.setItem('dismissed', JSON.stringify(dismissed)); return loadHome(); }
+      if (t.printer) return openPrinter(t);
       return;
     }
     if (kind === 'toggle') return act(entity, 'toggle', null, tile);
@@ -818,7 +879,7 @@
   // that's about to start, ferry disruption, the washer's progress, then anything that's stopped working.
   function alertsHTML() {
     const card = (cls, ic, title, sub) => `<div class="alert ${cls}">${icon(ic)}<div class="a-txt"><div class="a-t">${title}</div>${sub ? `<div class="a-s">${sub}</div>` : ''}</div></div>`;
-    const out = homeAlerts.map((a) => a.failed ? card('warn', a.icon, `${esc(a.name)} failed`, '') : card('done', 'circle-check', `${esc(a.name)} is finished`, ''));
+    const out = homeAlerts.map((a) => a.warn ? card('warn', a.icon, esc(a.warn), esc(a.sub || '')) : a.failed ? card('warn', a.icon, `${esc(a.name)} failed`, '') : card('done', 'circle-check', `${esc(a.name)} is finished`, ''));
     const soon = rainSoon();
     if (soon) out.push(card('rain', 'umbrella', soon.title, soon.sub));
     const warn = ferryData && (ferryData.alerts || []).find((a) => a.level === 'warn');

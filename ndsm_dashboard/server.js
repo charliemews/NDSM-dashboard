@@ -259,13 +259,23 @@ function indoorTemp(all) {
   return { temp: Math.round((rooms.reduce((a, r) => a + r.temp, 0) / rooms.length) * 10) / 10, rooms };
 }
 
-const allowed = new Set([...tiles.filter((t) => t.kind !== 'appliance').flatMap(members), ...musicEntities]);
+// 3D printer tiles: "printer": "p2s" reads the Bambu Lab integration's entities (sensor.p2s_…)
+const printerIds = (p) => ({
+  nozzle: `sensor.${p}_nozzle_temperature`, nozzleTarget: `sensor.${p}_nozzle_target_temperature`,
+  bed: `sensor.${p}_bed_temperature`, bedTarget: `sensor.${p}_bed_target_temperature`, chamber: `sensor.${p}_chamber_temperature`,
+  task: `sensor.${p}_task_name`, light: `light.${p}_chamber_light`, hms: `binary_sensor.${p}_hms_errors`, error: `binary_sensor.${p}_print_error`,
+  humidity: `sensor.${p}_ams_humidity`, cover: `image.${p}_cover_image`, external: `sensor.${p}_external_spool_external_spool`,
+  trays: [1, 2, 3, 4].map((i) => `sensor.${p}_ams_tray_${i}`),
+});
+const printerEntities = (t) => (typeof t.printer === 'string' && /^[a-z0-9_]+$/.test(t.printer) ? Object.values(printerIds(t.printer)).flat() : []);
+const allowed = new Set([...tiles.filter((t) => t.kind !== 'appliance').flatMap(members), ...musicEntities,
+  ...tiles.flatMap(printerEntities).filter((e) => e.startsWith('light.'))]);
 // entities the dashboard may read (appliance tiles also read a remaining-time sensor)
 // appliance controls (e.g. the LG washer): { operation, remoteStart, delayedEnd, readyAt } entity IDs
 const ctl = (t) => (t.kind === 'appliance' && t.controls && typeof t.controls === 'object' ? t.controls : null);
 // purifier tiles: { "sensors": { "pm25": "sensor.…", "allergen": "sensor.…" } } shown alongside the fan
 const readings = (t) => (t.kind === 'purifier' && t.sensors && typeof t.sensors === 'object' ? t.sensors : null);
-const readable = new Set([...tiles.flatMap((t) => [...members(t), t.remainingEntity, t.totalEntity, t.doneEvent, t.progressEntity, ...(t.layerEntities || []),
+const readable = new Set([...tiles.flatMap((t) => [...members(t), t.remainingEntity, t.totalEntity, t.doneEvent, t.progressEntity, ...(t.layerEntities || []), ...printerEntities(t),
   ...Object.values(ctl(t) || {}), ...Object.values(readings(t) || {})].filter((e) => typeof e === 'string')), ...musicEntities, ...indoorEntities()]);
 const demoStart = Date.now();
 const demoWasher = {}; // demo: entity -> 'pause' | 'reserved' after Pause / Ready by
@@ -408,6 +418,7 @@ async function homeState() {
         delay: ctl(t).delayedEnd ? { max: states[ctl(t).delayedEnd]?.attributes?.max ?? 19 } : null,
       } } : {}),
       total: t.totalEntity ? { state: states[t.totalEntity]?.state, unit: states[t.totalEntity]?.attributes?.unit_of_measurement } : undefined,
+      ...(printerEntities(t).length ? { printer: printerState(t, states) } : {}),
       // a 3D printer: percent done and layer x of y
       progress: t.progressEntity ? Number.parseFloat(states[t.progressEntity]?.state) : undefined,
       layers: Array.isArray(t.layerEntities) ? t.layerEntities.map((e) => Number.parseInt(states[e]?.state, 10)) : undefined,
@@ -484,6 +495,39 @@ function sceneActive(s, states) {
     if (set.effect && fx !== set.effect) return false;
     return true;
   }));
+}
+
+// A 3D printer's details for its window and warnings: temperatures, AMS spools, errors, low filament.
+function printerState(t, states) {
+  const E = printerIds(t.printer), st = (e) => states[e]?.state;
+  const num = (e) => { const v = Number.parseFloat(st(e)); return Number.isFinite(v) ? v : null; };
+  const spool = (e, slot) => {
+    const s = states[e]; if (!s || s.state === 'unavailable') return null;
+    const a = s.attributes || {};
+    return { slot, name: a.name || s.state, type: a.type, color: typeof a.color === 'string' ? a.color : null,
+      remain: Number.isFinite(a.remain) && a.remain >= 0 ? a.remain : null, active: Boolean(a.active), empty: Boolean(a.empty) || s.state === 'Empty' };
+  };
+  // the integration puts each problem's text in attributes such as "1-Error"
+  const errors = [];
+  for (const e of [E.hms, E.error]) {
+    const s = states[e];
+    if (s?.state !== 'on') continue;
+    const texts = Object.entries(s.attributes || {}).filter(([k, v]) => /error$/i.test(k) && typeof v === 'string' && v).map(([, v]) => v);
+    errors.push(...(texts.length ? texts : [e === E.hms ? 'The printer reports a problem' : 'Print error']));
+  }
+  const trays = E.trays.map((e, i) => spool(e, i + 1)).filter(Boolean);
+  const external = spool(E.external, 'External');
+  const active = [...trays, external].find((x) => x && x.active && !x.empty);
+  const printing = ['running', 'pause', 'prepare'].includes(st(t.entity));
+  const low = printing && active && active.remain != null && active.remain <= (t.lowFilament ?? 10) ? active : null;
+  const pic = states[E.cover]?.attributes?.entity_picture;
+  if (pic) artPaths.set(t.entity + '#cover', pic);
+  return {
+    nozzle: [num(E.nozzle), num(E.nozzleTarget)], bed: [num(E.bed), num(E.bedTarget)], chamber: num(E.chamber),
+    task: st(E.task), light: st(E.light), lightEntity: E.light, humidity: num(E.humidity),
+    trays, external: external && !external.empty ? external : null, errors: [...new Set(errors)], low,
+    cover: pic ? `/api/art?entity=${encodeURIComponent(t.entity + '#cover')}&v=${encodeURIComponent(st(E.cover) || '')}` : null,
+  };
 }
 
 // One state for a tile: a single entity as is; a group is "on" if any light is on, "open" if any blind

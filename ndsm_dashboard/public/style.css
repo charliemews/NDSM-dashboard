@@ -856,3 +856,30 @@ html.modal-open, html.modal-open body { position: fixed; inset: 0; width: 100%; 
 @media (orientation: landscape) and (min-width: 1280px) and (min-height: 940px) {
   #home-panel h2 { top: -20px; margin-top: -20px; padding-top: 20px; }
 }
+
+/* 3D printer: warning on the tile, and its press-and-hold window */
+.tile.warn { background: var(--ochre-soft); }
+.tile.warn .ic, .tile.warn .st { color: var(--ochre); }
+.ls-card.pr-card { width: min(560px, 94vw); }
+.pr-err { display: flex; gap: 10px; align-items: flex-start; background: var(--ochre-soft); color: var(--ochre); border-radius: 16px; padding: 12px 14px; margin-bottom: 14px; font-size: 15px; font-weight: 600; }
+.pr-err svg.i { flex: none; width: 20px; height: 20px; margin-top: 1px; }
+.pr-job { display: flex; gap: 14px; align-items: center; background: var(--panel-2); border-radius: 18px; padding: 12px; margin-bottom: 12px; }
+.pr-job img { width: 76px; height: 76px; border-radius: 12px; object-fit: cover; background: rgba(255, 255, 255, .05); flex: none; }
+.pr-job > div { min-width: 0; flex: 1; }
+.pr-task { font-size: 17px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pr-sub { color: var(--muted); font-size: 14px; margin-top: 2px; }
+.pr-job .wash-prog { min-width: 0; margin-top: 8px; }
+.pr-temps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.pr-temps div { background: var(--panel-2); border-radius: 16px; padding: 10px 14px; }
+.pr-temps b { display: block; font-family: var(--serif); font-size: 26px; font-weight: 400; }
+.pr-temps span { color: var(--muted); font-size: 13px; }
+.pr-ams { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.pr-tray { background: var(--panel-2); border-radius: 16px; padding: 10px; border: 2px solid transparent; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.pr-tray.on { border-color: var(--rust-light); }
+.pr-tray.empty { opacity: .45; }
+.pr-tray i { width: 26px; height: 26px; border-radius: 50%; border: 2px solid rgba(239, 232, 220, .3); margin-bottom: 4px; }
+.pr-tray b { font-size: 14px; }
+.pr-tray span { color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pr-left { height: 4px; border-radius: 2px; background: rgba(255, 255, 255, .12); overflow: hidden; margin-top: 4px; }
+.pr-left em { display: block; height: 100%; background: var(--emerald); }
+.pr-tray small { color: var(--muted); font-size: 12px; }
