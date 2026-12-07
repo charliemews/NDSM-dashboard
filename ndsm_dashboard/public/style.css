@@ -770,3 +770,6 @@ html.modal-open, html.modal-open body { position: fixed; inset: 0; width: 100%; 
 /* screensaver: sunset time in the hour before it */
 .s-sunset { display: inline-flex; align-items: center; gap: 8px; color: #e8a76a; white-space: nowrap; }
 .s-info .s-sunset svg.i { width: 26px; height: 26px; color: inherit; flex: none; }
+
+/* screensaver: a running washer, quieter than the alerts */
+.s-alerts .alert.running { color: #9a9285; }

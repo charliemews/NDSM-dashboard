@@ -8,6 +8,7 @@
   let weatherData = null;
   let rainSummary = null;
   let homeAlerts = [];
+  let homeRunning = []; // appliances running right now, for the screensaver: { name, state, end }
   const errors = {};
 
   // ------------------------------------------------------------ util
@@ -345,12 +346,13 @@
     if (done) { label = dismissed[t.entity] ? `Finished${when}` : `Finished${when} · tap to clear`; cls = dismissed[t.entity] ? '' : ' done'; }
     else if (t.state === 'reserved') label = 'Starts later' + (c && c.readyAt ? ` · ready ${fmtTime(Date.parse(c.readyAt))}` : '');
     else if (idle) label = hint || 'Off';
-    let live = '';
+    let live = '', running = null;
     if (!done && !idle && t.state !== 'reserved') {
       cls = ' on';
       label = pretty(t.state);
       // live countdown to the finish time (LG reports it as a timestamp), ticking every second
       const end = washEnd(t, left);
+      running = { name: t.name, state: label, end };
       if (end) {
         const total = remainingMinutes(t.total);
         live = ` · <span class="cd" data-end="${end}"></span> · ready ${fmtTime(end)}` +
@@ -360,7 +362,7 @@
     const tag = ctlHTML ? 'div' : 'button'; // controls are buttons, so the tile itself can't be one
     return { html: `<${tag} class="tile wide-row${cls}${ctlHTML ? ' has-ctl' : ''}" ${base}${tag === 'div' ? ' role="button"' : ''}><div class="ic">${itemIcon(t)}</div>
       <div><div class="nm">${esc(t.name)}</div><div class="st">${esc(label)}${live}</div></div>${ctlHTML ? `<div class="wash-ctl">${ctlHTML}</div>` : ''}${pickHTML}</${tag}>`,
-      alert: done && !dismissed[t.entity] ? t.name : null };
+      alert: done && !dismissed[t.entity] ? t.name : null, running };
   }
 
   // Air purifier: tap to turn on/off; mode buttons (Auto, Sleep...); PM2.5 and allergen index alongside.
@@ -394,7 +396,7 @@
       if (reached(x.state, t.state) || Date.now() > x.until) delete expect[t.entity];
       else t.state = x.state;
     }
-    const alerts = [];
+    const alerts = [], running = [];
     // not connected to Home Assistant: say so in the status line, like mock weather and ferries
     setError('Home', h.mode === 'live' ? null : 'demo data');
     const tileHTML = (t) => {
@@ -402,7 +404,7 @@
       const st = t.state;
       const unavailable = st === 'unavailable' ? ' unavailable' : '';
       const base = `data-entity="${esc(t.entity)}" data-kind="${kind}"`;
-      if (kind === 'appliance') { const a = applianceTile(t, base); if (a.alert) alerts.push(a.alert); return a.html; }
+      if (kind === 'appliance') { const a = applianceTile(t, base); if (a.alert) alerts.push(a.alert); if (a.running) running.push(a.running); return a.html; }
       if (kind === 'purifier') return purifierTile(t, base);
       if (kind === 'climate') {
         const target = t.attributes.temperature ?? '--';
@@ -452,7 +454,7 @@
       $('indoor').title = indoor.rooms.map((r) => `${r.name}: ${r.temp.toFixed(1)}°`).join('\n');
     }
     tickWash();
-    homeAlerts = alerts;
+    homeAlerts = alerts; homeRunning = running;
     renderAlerts();
     renderMusic(h.music || []);
     if (h.musicError) setError('Music', h.musicError);
@@ -730,6 +732,15 @@
   // since on the dashboard the message already shows in the ferries tile)
   function alertsHTML(withFerry) {
     const out = homeAlerts.map((n) => `<div class="alert">${icon('circle-check')} ${esc(n)} is finished</div>`);
+    // a running washer on the screensaver: "Washer · 42 min left · ready 18:20" (whole minutes: it redraws every 15 s)
+    if (withFerry) for (const r of homeRunning) {
+      const mins = r.end ? Math.max(0, Math.ceil((r.end - Date.now()) / 60e3)) : null;
+      const st = r.state === 'Pause' ? 'Paused' : r.state;
+      const left = mins == null ? st : st === 'Running' ? '' : st;
+      const parts = [esc(r.name), left && esc(left), mins != null && `${mins < 60 ? mins + ' min' : Math.floor(mins / 60) + ' h ' + String(mins % 60).padStart(2, '0') + ' min'} left`,
+        r.end && 'ready ' + fmtTime(r.end)].filter(Boolean);
+      out.push(`<div class="alert running">${icon('washing-machine')} ${parts.join(' · ')}</div>`);
+    }
     const soon = withFerry && rainSoon();
     if (soon) out.unshift(`<div class="alert rain">${icon('umbrella')} ${soon}</div>`);
     if (withFerry && ferryData && (ferryData.alerts || []).some((a) => a.level === 'warn')) out.push(`<div class="alert warn">${icon('triangle-alert')} Ferry disruption</div>`);
