@@ -437,7 +437,10 @@
   let camTimer = null;
   async function startCam(entity, retried) {
     const v = $('pr-video'), note = $('pr-cam-note');
-    if (v.canPlayType('application/vnd.apple.mpegurl')) {
+    // Safari (and every browser on the iPad) plays Home Assistant's HLS well; Chrome's own HLS player
+    // can't read the first segment of a fresh stream, so other browsers get stills
+    const ua = navigator.userAgent, webkit = /iPad|iPhone|iPod/.test(ua) || (/Safari\//.test(ua) && !/Chrome\/|Chromium|Edg\//.test(ua)) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(ua));
+    if (webkit && v.canPlayType('application/vnd.apple.mpegurl')) {
       try {
         const r = await api('/api/printer/stream?entity=' + encodeURIComponent(entity));
         if (sheetEntity !== entity) return;
