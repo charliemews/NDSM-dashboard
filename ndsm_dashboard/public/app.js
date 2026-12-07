@@ -831,19 +831,13 @@
   window.addEventListener('scroll', () => {
     if (!$('music-browse').hidden && window.scrollY) window.scrollTo(0, 0);
   });
-  // Block drags that would move the page: allow them only inside a list that can
-  // still scroll in that direction.
-  let touchY = 0, touchX = 0;
-  $('music-browse').addEventListener('touchstart', (e) => {
-    touchY = e.touches[0].clientY; touchX = e.touches[0].clientX;
-  }, { passive: true });
+  // Dragging the results hides the keyboard (as in the Music app): with the keyboard up, iPadOS
+  // can pan the whole screen. Inside the results, scrolling is left to the browser, so the list
+  // goes up and down and each shelf goes sideways. Drags anywhere else in the popup do nothing.
   $('music-browse').addEventListener('touchmove', (e) => {
-    const dy = e.touches[0].clientY - touchY, dx = e.touches[0].clientX - touchX;
-    if (Math.abs(dx) > Math.abs(dy) && e.target.closest('.mb-shelf')) return; // sideways shelf
-    const list = e.target.closest('.mb-results');
-    if (list && list.scrollHeight > list.clientHeight) {
-      const atTop = list.scrollTop <= 0, atEnd = list.scrollTop + list.clientHeight >= list.scrollHeight - 1;
-      if (!(atTop && dy > 0) && !(atEnd && dy < 0)) return;
+    if (e.target.closest('.mb-results')) {
+      if (document.activeElement === $('mb-q')) $('mb-q').blur();
+      return;
     }
     e.preventDefault();
   }, { passive: false });
