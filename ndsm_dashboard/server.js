@@ -239,8 +239,12 @@ const musicEntities = music.flatMap((m) => [m.entity, m.sourceEntity].filter(Boo
 const members = (t) => (Array.isArray(t.entities) && t.entities.length ? t.entities : [t.entity]);
 const allowed = new Set([...tiles.filter((t) => t.kind !== 'appliance').flatMap(members), ...musicEntities]);
 // entities the dashboard may read (appliance tiles also read a remaining-time sensor)
-const readable = new Set([...tiles.flatMap((t) => [...members(t), t.remainingEntity, t.doneEvent].filter(Boolean)), ...musicEntities]);
+// appliance controls (e.g. the LG washer): { operation, remoteStart, delayedEnd, readyAt } entity IDs
+const ctl = (t) => (t.kind === 'appliance' && t.controls && typeof t.controls === 'object' ? t.controls : null);
+const readable = new Set([...tiles.flatMap((t) => [...members(t), t.remainingEntity, t.doneEvent,
+  ...Object.values(ctl(t) || {})].filter((e) => typeof e === 'string')), ...musicEntities]);
 const demoStart = Date.now();
+const demoWasher = {}; // demo: entity -> 'pause' | 'reserved' after Pause / Ready by
 const demoState = Object.fromEntries(tiles.flatMap((t) => members(t).map((e) => [e, demoInitial(t)])));
 // demo: the first two speakers play the same song together (like KEF + Bathroom over AirPlay); DEMO_MUSIC_IDLE=1 starts with nothing playing
 music.forEach((m, i) => {
@@ -308,6 +312,13 @@ async function homeState() {
       const left = Math.max(0, mins - Math.floor((Date.now() - demoStart) / 60e3));
       // like the LG washer: "end" for a moment, then straight to power_off, with a "complete" event
       states[t.entity] = { state: left > 0 ? 'running' : t.doneEvent ? 'power_off' : 'end', attributes: {} };
+      if (ctl(t)) {
+        // demo washer: Remote Start on, and Start / Pause change the status
+        const c = ctl(t), op = demoWasher[t.entity];
+        if (op) states[t.entity] = { state: op, attributes: {} };
+        if (c.remoteStart) states[c.remoteStart] = { state: 'on', attributes: {} };
+        if (c.readyAt) states[c.readyAt] = op === 'reserved' ? { state: new Date(Date.now() + demoWasher.hours * 3600e3).toISOString(), attributes: {} } : { state: 'unknown', attributes: {} };
+      }
       if (t.doneEvent) states[t.doneEvent] = left > 0 ? { state: 'unknown', attributes: {} }
         : { state: new Date(demoStart + mins * 60e3).toISOString(), attributes: { event_type: (t.doneEventTypes || ['done'])[0] } };
       if (t.remainingEntity) states[t.remainingEntity] = { state: String(left), attributes: { unit_of_measurement: 'min' } };
@@ -341,6 +352,11 @@ async function homeState() {
       // finished: the appliance's "complete" event (an event entity: its state is when it last fired)
       finished: t.doneEvent && (t.doneEventTypes || []).includes(states[t.doneEvent]?.attributes?.event_type) && Date.parse(states[t.doneEvent]?.state)
         ? { at: states[t.doneEvent].state } : undefined,
+      ...(ctl(t) ? { controls: {
+        remoteStart: states[ctl(t).remoteStart]?.state === 'on',
+        readyAt: Date.parse(states[ctl(t).readyAt]?.state) ? states[ctl(t).readyAt].state : null,
+        delay: ctl(t).delayedEnd ? { max: states[ctl(t).delayedEnd]?.attributes?.max ?? 19 } : null,
+      } } : {}),
       remaining: t.remainingEntity ? { state: states[t.remainingEntity]?.state, unit: states[t.remainingEntity]?.attributes?.unit_of_measurement } : undefined,
     })),
   };
@@ -629,7 +645,23 @@ async function roomLights(room, on) {
   for (const e of ids) demoState[e].state = on ? 'on' : 'off';
 }
 
+// Washer: start (now, or ready in N hours) or pause. LG only accepts this while Remote Start is on.
+async function applianceAction(entity, value) {
+  const t = tiles.find((x) => x.entity === entity && ctl(x));
+  if (!t) throw new Error('No controls for ' + entity);
+  const c = ctl(t), op = value?.op;
+  if (!['start', 'stop'].includes(op) || !c.operation) throw new Error('Unknown washer action');
+  const hours = op === 'start' ? Math.round(Number(value?.hours) || 0) : 0;
+  if (hours < 0 || hours > 19) throw new Error('Ready-by must be 0 to 19 hours');
+  if (!HA_LIVE) { demoWasher[entity] = op === 'stop' ? 'pause' : hours ? 'reserved' : 'running'; demoWasher.hours = hours; return; }
+  const st = c.remoteStart ? (await haFetch('/api/states/' + c.remoteStart).catch(() => null))?.state : 'on';
+  if (st !== 'on') throw new Error('Press Remote Start on the washing machine first');
+  if (hours && c.delayedEnd) await haFetch('/api/services/number/set_value', { method: 'POST', body: JSON.stringify({ entity_id: c.delayedEnd, value: hours }) });
+  await haFetch('/api/services/select/select_option', { method: 'POST', body: JSON.stringify({ entity_id: c.operation, option: op }) });
+}
+
 async function homeAction(entity, action, value, single = false) {
+  if (action === 'appliance') return applianceAction(entity, value);
   if (action === 'room_lights') return roomLights(String(value?.room || ''), Boolean(value?.on));
   if (!allowed.has(entity)) throw new Error('Entity not in config: ' + entity);
   // a group tile acts on all its entities
