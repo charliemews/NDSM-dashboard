@@ -395,15 +395,35 @@ async function playOn(players, b) {
 async function groupAction(leader, entity, join) {
   const known = new Set(music.map((m) => m.entity));
   if (!known.has(leader) || !known.has(entity)) throw new Error('Speaker not in config');
+  const leaderLeaves = !join && entity === leader;
   if (!HA_LIVE) {
     const g = new Set(demoState[leader].attributes.group_members || [leader]);
+    if (leaderLeaves && g.size > 1) {
+      // the queue moves to the next speaker, which leads the rest
+      g.delete(leader);
+      const [lead] = g, from = demoState[leader];
+      Object.assign(demoState[lead], { state: from.state, last_updated: from.last_updated });
+      demoState[lead].attributes = { ...from.attributes, volume_level: demoState[lead].attributes.volume_level, group_members: [...g] };
+      demoState[leader].state = 'idle'; demoState[leader].attributes = { volume_level: from.attributes.volume_level };
+      for (const e of g) demoState[e].attributes.group_members = [...g];
+      return;
+    }
     if (join) { g.add(entity); Object.assign(demoState[entity], { state: demoState[leader].state }); Object.assign(demoState[entity].attributes, { media_title: demoState[leader].attributes.media_title, media_artist: demoState[leader].attributes.media_artist }); }
     else { g.delete(entity); demoState[entity].state = 'idle'; demoState[entity].attributes = { volume_level: demoState[entity].attributes.volume_level }; }
     for (const e of g) demoState[e].attributes.group_members = [...g];
     return;
   }
-  if (join) await svc('media_player/join', { entity_id: leader, group_members: [entity] });
-  else await svc('media_player/unjoin', { entity_id: entity });
+  if (join) return svc('media_player/join', { entity_id: leader, group_members: [entity] });
+  if (!leaderLeaves) return svc('media_player/unjoin', { entity_id: entity });
+  // The leader owns the queue, and unjoining it ends the whole group. So hand the queue
+  // (song, position, up next) to the next speaker, regroup the rest under it, and stop the old leader.
+  const rest = (await currentGroup(leader)).filter((e) => e !== leader);
+  if (!rest.length) return svc('media_player/media_stop', { entity_id: leader });
+  const [lead, ...others] = rest;
+  for (const e of rest) await svc('media_player/unjoin', { entity_id: e }).catch(() => {});
+  await svc('music_assistant/transfer_queue', { entity_id: lead, source_player: leader, auto_play: true });
+  if (others.length) await svc('media_player/join', { entity_id: lead, group_members: others });
+  await svc('media_player/media_stop', { entity_id: leader }).catch(() => {});
 }
 
 // Now playing and up next from Music Assistant's queue for a speaker.
