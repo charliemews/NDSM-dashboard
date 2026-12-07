@@ -386,6 +386,8 @@ async function homeState() {
       };
     }),
     roomOrder: config.roomOrder || [],
+    scenes: Object.fromEntries(Object.entries(scenes).map(([room, list]) => [room, (Array.isArray(list) ? list : [])
+      .map((sc) => ({ name: String(sc.name || ''), icon: sc.icon, active: sceneActive(sc, states) }))])),
     tiles: tiles.map((t) => ({
       ...t,
       room: t.room || areas[t.entity] || 'Other',
@@ -409,6 +411,58 @@ async function homeState() {
       remaining: t.remainingEntity ? { state: states[t.remainingEntity]?.state, unit: states[t.remainingEntity]?.attributes?.unit_of_measurement } : undefined,
     })),
   };
+}
+
+// Scenes: buttons by the room name. config.scenes = { "Living room": [{ name, icon, lights: [
+//   { entities: [...], on, brightness_pct, color_temp_kelvin, hs_color, effect }] }] }
+// Only light entities that are also tiles are used. A scene shows as on while every light in it matches.
+const scenes = config.scenes && typeof config.scenes === 'object' ? config.scenes : {};
+const sceneParts = (s) => (Array.isArray(s?.lights) ? s.lights : []).map((p) => ({
+  ids: (Array.isArray(p.entities) ? p.entities : [p.entity]).filter((e) => typeof e === 'string' && e.startsWith('light.') && allowed.has(e)),
+  set: lightSettings(p),
+})).filter((p) => p.ids.length);
+async function runScene(room, i) {
+  const s = (scenes[room] || [])[i];
+  if (!s) throw new Error('No such scene');
+  await Promise.all(sceneParts(s).map(async ({ ids, set: { off, ...set } }) => {
+    if (!HA_LIVE) { for (const e of ids) demoState[e].state = off ? 'off' : 'on'; return; }
+    const fade = !set.effect || set.effect === 'off' ? { transition: 1 } : {};
+    await haFetch(`/api/services/light/${off ? 'turn_off' : 'turn_on'}`, { method: 'POST', body: JSON.stringify({ entity_id: ids, ...set, ...fade }) });
+  }));
+}
+// The scenes window's sliders: brightness for the room's lights that are on (all of them if none are),
+// white for every light in the room that has it (which turns it on), all to the same value.
+async function roomAdjust(room, v) {
+  const areas = await haAreas();
+  const ids = tiles.filter((t) => (t.room || areas[t.entity] || 'Other') === room && t.entity.startsWith('light.')).flatMap(members);
+  if (!ids.length) throw new Error('No lights in ' + room);
+  const { brightness_pct, color_temp_kelvin } = lightSettings(v);
+  if (!HA_LIVE) { for (const e of ids) demoState[e].state = 'on'; return; }
+  const st = (await Promise.all(ids.map((e) => haFetch('/api/states/' + e).catch(() => null)))).filter(Boolean);
+  const modes = (s) => s.attributes?.supported_color_modes || [];
+  const call = (entity_id, data) => entity_id.length && haFetch('/api/services/light/turn_on', { method: 'POST', body: JSON.stringify({ entity_id, ...data, transition: 1 }) });
+  if (color_temp_kelvin) await call(st.filter((s) => modes(s).includes('color_temp')).map((s) => s.entity_id), { color_temp_kelvin });
+  if (brightness_pct) {
+    const dim = st.filter((s) => s.state !== 'unavailable' && modes(s).some((m) => m !== 'onoff'));
+    const on = dim.filter((s) => s.state === 'on');
+    await call((on.length ? on : dim).map((s) => s.entity_id), { brightness_pct });
+  }
+}
+function sceneActive(s, states) {
+  const parts = sceneParts(s);
+  return parts.length > 0 && parts.every(({ ids, set }) => ids.every((e) => {
+    const st = states[e];
+    if (!st || st.state === 'unavailable') return true;
+    if (set.off) return st.state === 'off';
+    if (st.state !== 'on') return false;
+    const a = st.attributes || {};
+    if (!HA_LIVE) return true;
+    if (set.brightness_pct && Math.abs(Math.round((a.brightness || 0) / 2.55) - set.brightness_pct) > 4) return false;
+    if (set.color_temp_kelvin && (a.color_mode !== 'color_temp' || Math.abs((a.color_temp_kelvin || 0) - set.color_temp_kelvin) > 150)) return false;
+    const fx = a.effect && a.effect !== 'off' && a.effect !== 'None' ? a.effect : 'off';
+    if (set.effect && fx !== set.effect) return false;
+    return true;
+  }));
 }
 
 // One state for a tile: a single entity as is; a group is "on" if any light is on, "open" if any blind
@@ -735,6 +789,8 @@ async function homeAction(entity, action, value, single = false) {
     if (HA_LIVE) return void await haFetch('/api/services/fan/set_preset_mode', { method: 'POST', body: JSON.stringify({ entity_id: entity, preset_mode: value }) });
     Object.assign(demoState[entity], { state: 'on' }); demoState[entity].attributes.preset_mode = value; return;
   }
+  if (action === 'scene') return runScene(String(value?.room || ''), Number(value?.i));
+  if (action === 'room_adjust') return roomAdjust(String(value?.room || ''), value);
   if (action === 'room_lights') return roomLights(String(value?.room || ''), Boolean(value?.on));
   if (!allowed.has(entity)) throw new Error('Entity not in config: ' + entity);
   if (action === 'position') return coverPosition(entity, value);

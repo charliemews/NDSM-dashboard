@@ -815,3 +815,18 @@ html.modal-open, html.modal-open body { position: fixed; inset: 0; width: 100%; 
 .sg-acts { display: grid; gap: 4px; font-size: 16px; line-height: 1.35; }
 .sg-acts > div { display: grid; grid-template-columns: 150px 1fr; gap: 18px; align-items: baseline; }
 .sg-acts b { color: var(--muted); font-weight: 600; font-size: 13px; text-transform: uppercase; letter-spacing: .03em; white-space: nowrap; }
+
+/* scenes: "Scenes" next to "All off", and the window it opens */
+.room-btns { display: flex; gap: 6px; flex: none; }
+.sc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 10px; margin: 16px 0 6px; }
+.sc-btn { border: 0; border-radius: 18px; padding: 16px 14px; background: var(--panel-2); color: var(--text); font: inherit; font-size: 16px; font-weight: 600;
+  display: flex; flex-direction: column; align-items: flex-start; gap: 10px; cursor: pointer; text-align: left; }
+.sc-btn .sc-ic { color: var(--muted); line-height: 0; }
+.sc-btn .sc-ic svg.i { width: 24px; height: 24px; }
+.sc-btn.on { background: var(--rust-soft); color: var(--rust-light); }
+.sc-btn.on .sc-ic { color: var(--rust-light); }
+.sc-btn.busy { opacity: .55; pointer-events: none; }
+.sc-off { margin-top: 18px; width: 100%; border: 0; border-radius: 14px; padding: 13px; background: var(--panel-2); color: var(--muted); font: inherit; font-size: 15px; font-weight: 700;
+  display: flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; }
+.sc-off svg.i { width: 18px; height: 18px; }
+.sc-off.busy { opacity: .55; }

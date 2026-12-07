@@ -201,7 +201,7 @@
     return localEpoch(d.toISOString().slice(0, 10), '04:00');
   }
   function openInfo(html) { $('info-card').classList.remove('wide'); $('info-card').innerHTML = html; $('info-sheet').hidden = false; $('info-card').scrollTop = 0; }
-  function closeInfo() { $('info-sheet').hidden = true; infoLine = null; }
+  function closeInfo() { $('info-sheet').hidden = true; infoLine = null; scenesRoom = null; }
   let infoLine = null; // which ferry line the open timetable shows, so it can refresh
   $('info-sheet').addEventListener('click', (e) => { if (e.target.id === 'info-sheet') closeInfo(); });
 
@@ -442,7 +442,7 @@
       return rank(a) - rank(b);
     });
     $('tiles').innerHTML = rooms.map((r) =>
-      roomHead(r, h.tiles.filter((t) => t.room === r)) + h.tiles.filter((t) => t.room === r).map(tileHTML).join('')).join('');
+      roomHead(r, h.tiles.filter((t) => t.room === r), (h.scenes || {})[r]) + h.tiles.filter((t) => t.room === r).map(tileHTML).join('')).join('');
     $('tiles').dataset.json = JSON.stringify(h.tiles);
     // indoor temperature (HomePods' sensors) next to "Home"; with several, the average, each room on hold
     const indoor = h.indoor;
@@ -464,14 +464,17 @@
     renderMusic(h.music || []);
     if (h.musicError) setError('Music', h.musicError);
     if (sheetEntity) updateSheetHead();
+    refreshScenes();
   }
 
-  // room name, with one button for all its lights: "All off" while any is on, else "All on"
-  function roomHead(room, list) {
+  // room name, with one button for all its lights: "All off" while any is on, else "All on".
+  // A room with scenes also gets a "Scenes" button (lit while one is on) that opens the scenes window.
+  function roomHead(room, list, scenes) {
     const lights = list.filter((t) => t.entity.startsWith('light.') && t.state !== 'unavailable');
     if (!lights.length) return `<div class="room-h">${esc(room)}</div>`;
     const anyOn = lights.some((t) => t.state === 'on');
-    return `<div class="room-h"><span>${esc(room)}</span><button class="room-all${anyOn ? ' on' : ''}" data-room="${esc(room)}" data-on="${anyOn ? 0 : 1}">${icon('power')} ${anyOn ? 'All off' : 'All on'}</button></div>`;
+    const sceneBtn = scenes && scenes.length ? `<button class="room-all${scenes.some((x) => x.active) ? ' on' : ''}" data-scenes="${esc(room)}">${icon('sparkles')} Scenes</button>` : '';
+    return `<div class="room-h"><span>${esc(room)}</span><div class="room-btns">${sceneBtn}<button class="room-all${anyOn ? ' on' : ''}" data-room="${esc(room)}" data-on="${anyOn ? 0 : 1}">${icon('power')} ${anyOn ? 'All off' : 'All on'}</button></div></div>`;
   }
 
   async function act(entity, action, value, el) {
@@ -691,6 +694,8 @@
 
   tilesEl.addEventListener('click', (ev) => {
     if (longPressed) { longPressed = false; return; } // the press-and-hold opened the light panel
+    const sb = ev.target.closest('[data-scenes]');
+    if (sb) return openScenes(sb.dataset.scenes);
     const rb = ev.target.closest('[data-room]');
     if (rb) return act(null, 'room_lights', { room: rb.dataset.room, on: rb.dataset.on === '1' }, rb);
     const tile = ev.target.closest('[data-entity]');
@@ -1212,6 +1217,52 @@
   }, 60e3);
   ['pointerdown', 'touchstart', 'keydown'].forEach((ev) => document.addEventListener(ev, () => { if (!saverMode) lastTouch = Date.now(); }, { passive: true }));
   $('saver').addEventListener('pointerup', (e) => { e.preventDefault(); e.stopPropagation(); setTimeout(hideSaver, 50); });
+
+  // ------------------------------------------------------------ scenes: a window per room (config.scenes)
+  // Scene buttons, then sliders for the whole room: brightness for every light that's on, and one
+  // white for every light that has it, so the colour bulbs stay in step with each other.
+  let scenesRoom = null;
+  const roomLightTiles = (room) => (lastHome?.tiles || []).filter((t) => t.room === room && t.entity.startsWith('light.') && t.state !== 'unavailable');
+  function scenesGridHTML(room) {
+    return ((lastHome?.scenes || {})[room] || []).map((sc, i) => `<button class="sc-btn${sc.active ? ' on' : ''}" data-sc="${i}">
+      <span class="sc-ic">${icon(sc.icon || 'sparkles')}</span><span class="sc-nm">${esc(sc.name)}</span></button>`).join('');
+  }
+  function openScenes(room) {
+    scenesRoom = room; infoLine = null;
+    const lights = roomLightTiles(room);
+    const on = lights.filter((t) => t.state === 'on');
+    const bris = on.map(brightnessPct).filter((b) => b != null);
+    const bri = bris.length ? Math.round(bris.reduce((a, b) => a + b, 0) / bris.length) : 100;
+    const temps = lights.filter((t) => lightCaps(t).temp);
+    const k = temps.find((t) => t.state === 'on' && t.attributes.color_temp_kelvin)?.attributes.color_temp_kelvin || 2700;
+    openInfo(`<div class="is-head"><div class="is-title">${esc(room)}</div></div><div class="is-sub">Scenes</div>
+      <div class="sc-grid" id="sc-grid">${scenesGridHTML(room)}</div>
+      <div class="ls-label">Brightness <span id="sc-bri-v">${bri}%</span></div>
+      <input type="range" class="ls-range ls-bri" id="sc-bri" min="1" max="100" value="${bri}">
+      ${temps.length ? `<div class="ls-label">White <span>${esc(temps.map((t) => t.name).join(' + '))}, in sync</span></div>
+      <input type="range" class="ls-range ls-temp" id="sc-temp" min="2000" max="6500" step="50" value="${Math.min(6500, Math.max(2000, k))}">` : ''}
+      <button class="sc-off" id="sc-off">${icon('power')} All off</button>`);
+  }
+  function refreshScenes() { if (scenesRoom && !$('info-sheet').hidden && $('sc-grid')) $('sc-grid').innerHTML = scenesGridHTML(scenesRoom); }
+  const roomAdjust = (value) => act(null, 'room_adjust', { room: scenesRoom, ...value });
+  $('info-card').addEventListener('click', (ev) => {
+    const b = ev.target.closest('[data-sc]');
+    if (b && scenesRoom) {
+      $('sc-grid').querySelectorAll('.sc-btn').forEach((x) => x.classList.toggle('on', x === b));
+      [1500, 3500].forEach((ms) => setTimeout(loadHome, ms)); // lights fade over a second
+      return act(null, 'scene', { room: scenesRoom, i: Number(b.dataset.sc) }, b);
+    }
+    if (ev.target.closest('#sc-off') && scenesRoom) {
+      $('sc-grid').querySelectorAll('.sc-btn').forEach((x) => x.classList.remove('on'));
+      return act(null, 'room_lights', { room: scenesRoom, on: false }, ev.target.closest('#sc-off'));
+    }
+  });
+  $('info-card').addEventListener('input', (ev) => { if (ev.target.id === 'sc-bri') $('sc-bri-v').textContent = ev.target.value + '%'; });
+  $('info-card').addEventListener('change', (ev) => {
+    if (ev.target.id === 'sc-bri') roomAdjust({ brightness_pct: Number(ev.target.value) });
+    if (ev.target.id === 'sc-temp') roomAdjust({ color_temp_kelvin: Number(ev.target.value) });
+    if (ev.target.id === 'sc-bri' || ev.target.id === 'sc-temp') [1500, 3500].forEach((ms) => setTimeout(loadHome, ms));
+  });
 
   // ------------------------------------------------------------ switch guide: what each wall switch does
   // config.switchGuide: [{ name, room, buttons: [{ button, press, double, hold }] }]
