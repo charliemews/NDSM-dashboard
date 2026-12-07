@@ -721,3 +721,25 @@ html.modal-open, html.modal-open body { position: fixed; inset: 0; width: 100%; 
   #home-panel .tile:not(.wide):not(.wide-row) .ic svg.i { width: 22px; height: 22px; }
   #home-panel .tile.adjustable::after { top: 9px; }
 }
+
+/* ---- spacing audit: one rhythm for every panel ---- */
+.controls { align-items: center; }              /* play, previous and next on one centre line */
+.np-next { margin-left: 0; margin-right: 0; }  /* "Up next" flush with the cover above it */
+.spk-h, .room-h { margin-left: 0; margin-right: 0; }
+@media (orientation: landscape) and (min-width: 1280px) and (min-height: 940px) {
+  .panel, .panel.compact, #clock-panel, #weather-panel, #ferry-panel, #music-panel, #home-panel { padding: 20px 22px 20px; }
+  .panel h2 { margin-top: 0; margin-bottom: 12px; }
+}
+
+/* speakers in the playing group: orange volume bar, like their chip in the player */
+.spk.grouped .vs-fill { background: rgba(196, 103, 63, .34); box-shadow: inset -3px 0 0 var(--rust); }
+.spk.grouped .vs-name svg.i { color: var(--rust-light); }
+/* music fills its column: player at the top, speakers at the bottom (lined up with the bottom of Home) */
+@media (orientation: landscape) {
+  #music-panel { display: flex; flex-direction: column; }
+  #music-panel .music { flex: 1 0 auto; }
+}
+@media (orientation: landscape) and (min-width: 1280px) and (min-height: 940px) {
+  #home-panel .tiles { gap: 8px; }
+  #home-panel .tile:not(.wide):not(.wide-row) { padding-left: 12px; padding-right: 10px; }
+}
