@@ -241,7 +241,7 @@ const allowed = new Set([...tiles.filter((t) => t.kind !== 'appliance').flatMap(
 // entities the dashboard may read (appliance tiles also read a remaining-time sensor)
 // appliance controls (e.g. the LG washer): { operation, remoteStart, delayedEnd, readyAt } entity IDs
 const ctl = (t) => (t.kind === 'appliance' && t.controls && typeof t.controls === 'object' ? t.controls : null);
-const readable = new Set([...tiles.flatMap((t) => [...members(t), t.remainingEntity, t.doneEvent,
+const readable = new Set([...tiles.flatMap((t) => [...members(t), t.remainingEntity, t.totalEntity, t.doneEvent,
   ...Object.values(ctl(t) || {})].filter((e) => typeof e === 'string')), ...musicEntities]);
 const demoStart = Date.now();
 const demoWasher = {}; // demo: entity -> 'pause' | 'reserved' after Pause / Ready by
@@ -321,7 +321,9 @@ async function homeState() {
       }
       if (t.doneEvent) states[t.doneEvent] = left > 0 ? { state: 'unknown', attributes: {} }
         : { state: new Date(demoStart + mins * 60e3).toISOString(), attributes: { event_type: (t.doneEventTypes || ['done'])[0] } };
-      if (t.remainingEntity) states[t.remainingEntity] = { state: String(left), attributes: { unit_of_measurement: 'min' } };
+      // like the LG washer: remaining time is the finish time; total time is the whole programme in minutes
+      if (t.remainingEntity) states[t.remainingEntity] = left > 0 ? { state: new Date(demoStart + mins * 60e3).toISOString(), attributes: { device_class: 'timestamp' } } : { state: 'unknown', attributes: {} };
+      if (t.totalEntity) states[t.totalEntity] = { state: String(Math.max(mins, 1) + 20), attributes: { unit_of_measurement: 'min' } };
     }
   }
   const areas = await haAreas();
@@ -357,6 +359,7 @@ async function homeState() {
         readyAt: Date.parse(states[ctl(t).readyAt]?.state) ? states[ctl(t).readyAt].state : null,
         delay: ctl(t).delayedEnd ? { max: states[ctl(t).delayedEnd]?.attributes?.max ?? 19 } : null,
       } } : {}),
+      total: t.totalEntity ? { state: states[t.totalEntity]?.state, unit: states[t.totalEntity]?.attributes?.unit_of_measurement } : undefined,
       remaining: t.remainingEntity ? { state: states[t.remainingEntity]?.state, unit: states[t.remainingEntity]?.attributes?.unit_of_measurement } : undefined,
     })),
   };

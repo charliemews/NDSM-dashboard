@@ -689,3 +689,9 @@ html.modal-open, html.modal-open body { position: fixed; inset: 0; width: 100%; 
 .tt { display: flex; flex-wrap: wrap; justify-content: center; align-content: center; align-items: baseline; column-gap: 3px; }
 .tt small { margin-left: 0; }
 .tt em { flex-basis: 100%; }
+
+/* washer: live countdown and progress */
+.cd { font-variant-numeric: tabular-nums; font-weight: 700; }
+.wash-prog { height: 4px; border-radius: 2px; background: rgba(255, 255, 255, .12); overflow: hidden; margin-top: 6px; width: 100%; min-width: 160px; }
+.wash-prog i { display: block; height: 100%; width: 0; background: var(--emerald); border-radius: 2px; }
+.wash-prog { min-width: 220px; }

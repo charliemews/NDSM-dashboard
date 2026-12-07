@@ -288,6 +288,29 @@
   // Which finish this is: "end" while the status says so, else the time of the appliance's "complete"
   // event (the LG washer only shows "end" for a moment before powering off). Null when not finished.
   let washPick = null; // appliance whose "Ready by" times are open
+  // finish time in ms: a timestamp sensor as is; minutes-left sensors are pinned on first sight so the
+  // countdown doesn't jump back each refresh
+  const washEnds = {};
+  function washEnd(t, left) {
+    const v = t.remaining && Date.parse(t.remaining.state);
+    if (v && !/^\d+(\.\d+)?$/.test(String(t.remaining.state))) return v;
+    if (left == null) return null;
+    const guess = Date.now() + left * 60e3, prev = washEnds[t.entity];
+    washEnds[t.entity] = prev && Math.abs(prev - guess) < 90e3 ? prev : guess;
+    return washEnds[t.entity];
+  }
+  const fmtLeft = (ms) => {
+    const s = Math.max(0, Math.round(ms / 1000)), h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
+    return (h ? `${h}:${String(m).padStart(2, '0')}` : `${m}`) + `:${String(sec).padStart(2, '0')} left`;
+  };
+  function tickWash() {
+    for (const el of document.querySelectorAll('.cd[data-end]')) el.textContent = fmtLeft(Number(el.dataset.end) - Date.now());
+    for (const el of document.querySelectorAll('.wash-prog i')) {
+      const end = Number(el.dataset.end), total = Number(el.dataset.total);
+      el.style.width = Math.min(100, Math.max(0, (1 - (end - Date.now()) / total) * 100)) + '%';
+    }
+  }
+  setInterval(tickWash, 1000);
   function finishKey(t) {
     if ((t.doneStates || ['end']).includes(t.state)) return 'end';
     const idle = (t.idleStates || ['power_off', 'off']).includes(t.state);
@@ -322,13 +345,21 @@
     if (done) { label = dismissed[t.entity] ? `Finished${when}` : `Finished${when} · tap to clear`; cls = dismissed[t.entity] ? '' : ' done'; }
     else if (t.state === 'reserved') label = 'Starts later' + (c && c.readyAt ? ` · ready ${fmtTime(Date.parse(c.readyAt))}` : '');
     else if (idle) label = hint || 'Off';
-    else {
+    let live = '';
+    if (!done && !idle && t.state !== 'reserved') {
       cls = ' on';
-      label = pretty(t.state) + (left != null ? ` · ${left} min left · ready ${fmtTime(Date.now() + left * 60e3)}` : '');
+      label = pretty(t.state);
+      // live countdown to the finish time (LG reports it as a timestamp), ticking every second
+      const end = washEnd(t, left);
+      if (end) {
+        const total = remainingMinutes(t.total);
+        live = ` · <span class="cd" data-end="${end}"></span> · ready ${fmtTime(end)}` +
+          (total ? `<div class="wash-prog"><i data-end="${end}" data-total="${total * 60e3}"></i></div>` : '');
+      }
     }
     const tag = ctlHTML ? 'div' : 'button'; // controls are buttons, so the tile itself can't be one
     return { html: `<${tag} class="tile wide-row${cls}${ctlHTML ? ' has-ctl' : ''}" ${base}${tag === 'div' ? ' role="button"' : ''}><div class="ic">${itemIcon(t)}</div>
-      <div><div class="nm">${esc(t.name)}</div><div class="st">${esc(label)}</div></div>${ctlHTML ? `<div class="wash-ctl">${ctlHTML}</div>` : ''}${pickHTML}</${tag}>`,
+      <div><div class="nm">${esc(t.name)}</div><div class="st">${esc(label)}${live}</div></div>${ctlHTML ? `<div class="wash-ctl">${ctlHTML}</div>` : ''}${pickHTML}</${tag}>`,
       alert: done && !dismissed[t.entity] ? t.name : null };
   }
 
@@ -391,6 +422,7 @@
     $('tiles').innerHTML = rooms.map((r) =>
       roomHead(r, h.tiles.filter((t) => t.room === r)) + h.tiles.filter((t) => t.room === r).map(tileHTML).join('')).join('');
     $('tiles').dataset.json = JSON.stringify(h.tiles);
+    tickWash();
     homeAlerts = alerts;
     renderAlerts();
     renderMusic(h.music || []);
