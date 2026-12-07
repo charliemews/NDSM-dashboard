@@ -17,7 +17,7 @@ A full-screen dashboard for a wall-mounted iPad, laid out for the **iPad Pro 12.
   - **Browse:** search Music Assistant (artists, albums, playlists, songs) or pick something you played before, choose the speakers, and it plays.
   - **Start buttons:** each one groups the speakers and starts a playlist through Music Assistant.
 - **Right, home controls**, grouped by room with Living room first. This column also has the washing machine status, which shows a green banner when the wash is done.
-- **Bottom bar** under music and home: alerts (like the washing machine being done), any data errors, and in the bottom-right corner a **QR code** button guests scan to join the Wi-Fi.
+- **Bottom of the Home tile:** alerts (like the washing machine being done), any data errors, and in the bottom-right corner a **QR code** button guests scan to join the Wi-Fi.
 - **Screensaver:** a calm clock screen after a few idle minutes, much dimmer at night.
 
 It runs as a Home Assistant add-on on the Raspberry Pi, next to Home Assistant. Ferries and weather need no API keys.
