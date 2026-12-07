@@ -581,7 +581,17 @@ async function musicPlay(body) {
 }
 
 // action: toggle | activate | open | close | lock | unlock | set_temperature (value) | light (settings)
+// Every light tile in a room on or off at once (the button next to the room name).
+async function roomLights(room, on) {
+  const areas = await haAreas();
+  const ids = tiles.filter((t) => (t.room || areas[t.entity] || 'Other') === room && t.entity.startsWith('light.')).flatMap(members);
+  if (!ids.length) throw new Error('No lights in ' + room);
+  if (HA_LIVE) return void await haFetch(`/api/services/light/${on ? 'turn_on' : 'turn_off'}`, { method: 'POST', body: JSON.stringify({ entity_id: ids }) });
+  for (const e of ids) demoState[e].state = on ? 'on' : 'off';
+}
+
 async function homeAction(entity, action, value, single = false) {
+  if (action === 'room_lights') return roomLights(String(value?.room || ''), Boolean(value?.on));
   if (!allowed.has(entity)) throw new Error('Entity not in config: ' + entity);
   // a group tile acts on all its entities
   const group = !single && tiles.find((t) => t.entity === entity && members(t).length > 1);

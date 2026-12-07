@@ -152,6 +152,7 @@ The older approach, a ▶ button that runs an iPad Shortcut (`musicShortcuts`), 
 | Entity | Tile |
 |---|---|
 | `light`, `switch`, `fan`, `input_boolean` | Tap to toggle on/off. For lights that can dim, press and hold for brightness, white tone, a colour wheel, and Hue effects (Sparkle, Glisten, Prism...) where the light supports them. |
+| *(rooms)* | Each room with lights gets an **All on / All off** button next to its name, for every light tile in that room. |
 | *(group)* | Add `"entities": ["light.a", "light.b"]` to a tile to drive several lights or blinds as one (`entity` is the first of them). It shows On/Open if any of them is, e.g. "On · 1 of 3". |
 | `scene`, `script` | Tap to run. |
 | `climate` | Full-width row with − / + for the target temperature (0.5° steps). |

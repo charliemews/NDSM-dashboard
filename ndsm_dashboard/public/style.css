@@ -570,3 +570,9 @@ button.start { border: 0; font-family: inherit; cursor: pointer; }
 .ls-power { display: flex; align-items: center; justify-content: center; padding: 0; flex: none; line-height: 0; }
 .ls-power svg.i { width: 26px; height: 26px; display: block; }
 .ls-head > div { min-width: 0; }
+/* room heading: name, and an all-lights button on the right */
+.room-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 34px; }
+.room-all { border: 0; border-radius: 99px; padding: 6px 12px; font: inherit; font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; background: var(--panel-2); color: var(--muted); display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.room-all svg.i { width: 14px; height: 14px; }
+.room-all.on { background: var(--rust-soft); color: var(--rust-light); }
+.room-all.busy { opacity: .55; pointer-events: none; }

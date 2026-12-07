@@ -274,13 +274,21 @@
       return rank(a) - rank(b);
     });
     $('tiles').innerHTML = rooms.map((r) =>
-      `<div class="room-h">${esc(r)}</div>` + h.tiles.filter((t) => t.room === r).map(tileHTML).join('')).join('');
+      roomHead(r, h.tiles.filter((t) => t.room === r)) + h.tiles.filter((t) => t.room === r).map(tileHTML).join('')).join('');
     $('tiles').dataset.json = JSON.stringify(h.tiles);
     homeAlerts = alerts;
     renderAlerts();
     renderMusic(h.music || []);
     if (h.musicError) setError('Music', h.musicError);
     if (sheetEntity) updateSheetHead();
+  }
+
+  // room name, with one button for all its lights: "All off" while any is on, else "All on"
+  function roomHead(room, list) {
+    const lights = list.filter((t) => t.entity.startsWith('light.') && t.state !== 'unavailable');
+    if (!lights.length) return `<div class="room-h">${esc(room)}</div>`;
+    const anyOn = lights.some((t) => t.state === 'on');
+    return `<div class="room-h"><span>${esc(room)}</span><button class="room-all${anyOn ? ' on' : ''}" data-room="${esc(room)}" data-on="${anyOn ? 0 : 1}">${icon('power')} ${anyOn ? 'All off' : 'All on'}</button></div>`;
   }
 
   async function act(entity, action, value, el) {
@@ -431,6 +439,8 @@
 
   tilesEl.addEventListener('click', (ev) => {
     if (longPressed) { longPressed = false; return; } // the press-and-hold opened the light panel
+    const rb = ev.target.closest('[data-room]');
+    if (rb) return act(null, 'room_lights', { room: rb.dataset.room, on: rb.dataset.on === '1' }, rb);
     const tile = ev.target.closest('[data-entity]');
     if (!tile) return;
     const entity = tile.dataset.entity, kind = tile.dataset.kind;
