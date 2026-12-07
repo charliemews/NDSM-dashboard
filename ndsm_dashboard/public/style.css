@@ -823,7 +823,7 @@ html.modal-open, html.modal-open body { position: fixed; inset: 0; width: 100%; 
 
 /* scenes: "Scenes" next to "All off", and the window it opens */
 .room-btns { display: flex; gap: 6px; flex: none; }
-.sc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 10px; margin: 16px 0 6px; }
+.sc-grid { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 10px; margin: 16px 0 6px; }
 .sc-btn { border: 0; border-radius: 18px; padding: 16px 14px; background: var(--panel-2); color: var(--text); font: inherit; font-size: 16px; font-weight: 600;
   display: flex; flex-direction: column; align-items: flex-start; gap: 10px; cursor: pointer; text-align: left; }
 .sc-btn .sc-ic { color: var(--muted); line-height: 0; }
@@ -842,5 +842,8 @@ html.modal-open, html.modal-open body { position: fixed; inset: 0; width: 100%; 
 .sc-light.lit i { background: var(--rust-light); }
 .sc-light.sel { border-color: var(--rust-light); color: var(--text); }
 .sc-light:disabled { opacity: .4; }
-.sc-none { color: var(--muted); font-size: 15px; margin: 16px 0 4px; }
-.sc-swatches { margin-top: 0; }
+.sc-ctl { display: grid; grid-template-columns: 1fr 200px; gap: 28px; align-items: start; }
+.sc-sliders { min-width: 0; }
+.sc-wheel { width: 200px; margin: 0; }
+.sc-dis { opacity: .3; pointer-events: none; filter: grayscale(.6); }
+.ls-range.sc-dis::-webkit-slider-thumb { visibility: hidden; }

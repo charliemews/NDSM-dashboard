@@ -1239,16 +1239,31 @@
     return roomLightTiles(scenesRoom).map((t) => `<button class="sc-light${scenesSel.has(t.entity) ? ' sel' : ''}${t.state === 'on' ? ' lit' : ''}" data-scl="${esc(t.entity)}"
       ${t.state === 'unavailable' ? 'disabled' : ''}><i></i>${esc(t.name)}</button>`).join('');
   }
+  // Brightness, white and colour are always there (if any light in the room has them), greyed out
+  // while none of the picked lights can do it, so the window doesn't change size as you pick.
   function scControlsHTML() {
-    const picked = scPicked(), caps = picked.map(lightCaps), v = scValues();
-    if (!picked.length) return '<div class="sc-none">Pick a light to change it</div>';
-    const colours = SWATCHES.filter((x) => x.hs);
-    return `${caps.some((c) => c.dim) ? `<div class="ls-label">Brightness <span id="sc-bri-v">${v.bri != null ? v.bri + '%' : 'Off'}</span></div>
+    const all = roomLightTiles(scenesRoom).map(lightCaps), v = scValues();
+    return `<div class="sc-ctl"><div class="sc-sliders">
+      ${all.some((c) => c.dim) ? `<div class="ls-label">Brightness <span id="sc-bri-v">${v.bri != null ? v.bri + '%' : 'Off'}</span></div>
       <input type="range" class="ls-range ls-bri" id="sc-bri" min="1" max="100" value="${v.bri ?? 100}">` : ''}
-      ${caps.some((c) => c.temp) ? `<div class="ls-label">White</div>
+      ${all.some((c) => c.temp) ? `<div class="ls-label">White</div>
       <input type="range" class="ls-range ls-temp" id="sc-temp" min="2000" max="6500" step="50" value="${Math.min(6500, Math.max(2000, v.k ?? 2700))}">` : ''}
-      ${caps.some((c) => c.colour) ? `<div class="ls-label">Colour</div><div class="ls-swatches sc-swatches">${colours.map((x, i) =>
-        `<button class="ls-swatch" data-scc="${i}" style="background:${hsCss(x.hs)}" aria-label="${x.label}"></button>`).join('')}</div>` : ''}`;
+      </div>${all.some((c) => c.colour) ? `<div class="sc-colour"><div class="ls-label">Colour</div>
+      <div class="ls-wheel sc-wheel" id="sc-wheel"><i id="sc-dot"></i></div></div>` : ''}</div>`;
+  }
+  // grey out what none of the picked lights can do
+  function scEnable() {
+    const caps = scPicked().map(lightCaps);
+    const set = (id, ok) => { const el = $(id); if (!el) return; el.classList.toggle('sc-dis', !ok); if ('disabled' in el) el.disabled = !ok; };
+    set('sc-bri', caps.some((c) => c.dim)); set('sc-temp', caps.some((c) => c.temp)); set('sc-wheel', caps.some((c) => c.colour));
+    const col = scPicked().find((t) => t.state === 'on' && lightCaps(t).colour && t.attributes.color_mode !== 'color_temp' && t.attributes.hs_color);
+    scDot(col ? col.attributes.hs_color[0] : 0, col ? col.attributes.hs_color[1] : 0);
+  }
+  function scDot(h, sat) {
+    const dot = $('sc-dot'); if (!dot) return;
+    const r = (Math.min(100, Math.max(0, sat)) / 100) * 50, rad = (h * Math.PI) / 180;
+    dot.style.left = 50 + Math.sin(rad) * r + '%'; dot.style.top = 50 - Math.cos(rad) * r + '%';
+    dot.style.background = `hsl(${h}, 100%, ${100 - sat / 2}%)`;
   }
   function openScenes(room) {
     scenesRoom = room; infoLine = null;
@@ -1256,8 +1271,10 @@
     openInfo(`<div class="is-head"><div class="is-title">${esc(room)}</div></div><div class="is-sub">Scenes</div>
       <div class="sc-grid" id="sc-grid">${scenesGridHTML(room)}</div>
       <div class="ls-label">Lights</div><div class="sc-lights" id="sc-lights">${scLightsHTML()}</div>
-      <div id="sc-ctl">${scControlsHTML()}</div>
+      ${scControlsHTML()}
       <button class="sc-off" id="sc-off">${icon('power')} All off</button>`);
+    $('info-card').classList.add('wide');
+    scEnable();
   }
   // new state from Home Assistant: scene buttons, which lights are on, and the sliders (unless just moved)
   function refreshScenes() {
@@ -1269,6 +1286,7 @@
     if ($('sc-bri') && v.bri != null) { $('sc-bri').value = v.bri; $('sc-bri-v').textContent = v.bri + '%'; }
     if ($('sc-bri') && v.bri == null) $('sc-bri-v').textContent = 'Off';
     if ($('sc-temp') && v.k != null) $('sc-temp').value = v.k;
+    if (!scWheelDrag) scEnable();
   }
   const scSend = (value) => {
     scTouched = Date.now();
@@ -1287,16 +1305,39 @@
     const l = ev.target.closest('[data-scl]');
     if (l) {
       if (scenesSel.has(l.dataset.scl)) scenesSel.delete(l.dataset.scl); else scenesSel.add(l.dataset.scl);
-      $('sc-lights').innerHTML = scLightsHTML(); $('sc-ctl').innerHTML = scControlsHTML();
+      $('sc-lights').innerHTML = scLightsHTML(); scEnable();
       return;
     }
-    const c = ev.target.closest('[data-scc]');
-    if (c) return scSend({ hs_color: SWATCHES.filter((x) => x.hs)[Number(c.dataset.scc)].hs });
     if (ev.target.closest('#sc-off')) {
       $('sc-grid').querySelectorAll('.sc-btn').forEach((x) => x.classList.remove('on'));
       return act(null, 'room_lights', { room: scenesRoom, on: false }, ev.target.closest('#sc-off'));
     }
   });
+  // colour wheel, as in the light panel: sends while dragging, one change at a time
+  let scWheelDrag = false, scPending = null, scInflight = false;
+  async function scFlush() {
+    if (!scPending || !scenesRoom) { scPending = null; return; }
+    const v = scPending; scPending = null; scInflight = true;
+    try { await scSend(v); } finally { scInflight = false; }
+    if (scPending) scFlush();
+  }
+  function scWheelPick(ev) {
+    const w = $('sc-wheel').getBoundingClientRect();
+    const dx = ev.clientX - (w.left + w.width / 2), dy = ev.clientY - (w.top + w.height / 2);
+    const h = Math.round(((Math.atan2(dx, -dy) * 180) / Math.PI + 360) % 360);
+    const sat = Math.round(Math.min(1, Math.hypot(dx, dy) / (w.width / 2)) * 100);
+    scDot(h, sat);
+    scPending = { hs_color: [h, sat] };
+    if (!scInflight) scFlush();
+  }
+  $('info-card').addEventListener('pointerdown', (ev) => {
+    const w = ev.target.closest('#sc-wheel');
+    if (!w || w.classList.contains('sc-dis')) return;
+    scWheelDrag = true; scWheelPick(ev);
+    try { w.setPointerCapture(ev.pointerId); } catch { /* keep picking without capture */ }
+  });
+  $('info-card').addEventListener('pointermove', (ev) => { if (scWheelDrag) scWheelPick(ev); });
+  ['pointerup', 'pointercancel'].forEach((e) => $('info-card').addEventListener(e, () => { scWheelDrag = false; }));
   $('info-card').addEventListener('input', (ev) => {
     if (ev.target.id === 'sc-bri') { scTouched = Date.now(); $('sc-bri-v').textContent = ev.target.value + '%'; }
     if (ev.target.id === 'sc-temp') scTouched = Date.now();
