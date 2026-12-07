@@ -538,6 +538,7 @@
 
   function renderMusic(players) {
     musicData = players;
+    renderSaver();
     if (dragging) return; // don't yank the slider out from under a finger
     if (!players.length) { morph($('music'), '<div class="empty">Add speakers under "music" in config.json.</div>'); return; }
     const byId = Object.fromEntries(players.map((p) => [p.entity, p]));
@@ -786,6 +787,25 @@
       $('s-ferries').innerHTML = items.join('');
     }
     $('s-alerts').innerHTML = alertsHTML(true);
+    renderSaverMusic();
+  }
+  // now playing on the screensaver: one line per song that's actually playing (grouped speakers
+  // share a line), with a small dimmed cover. Paused music and idle speakers are left out.
+  function renderSaverMusic() {
+    const playing = musicData.filter((m) => m.state === 'playing' && m.title);
+    const seen = new Set(), lines = [];
+    for (const p of playing) {
+      if (seen.has(p.entity)) continue;
+      const members = playing.filter((x) => !seen.has(x.entity) &&
+        ((p.group && p.group.length > 1 && p.group.includes(x.entity)) || (x.title === p.title && (x.artist || '') === (p.artist || ''))));
+      members.forEach((m) => seen.add(m.entity));
+      const art = members.map((m) => m.art).find(Boolean);
+      lines.push(`<div class="s-np">${art ? `<img src="${esc(art)}" alt="" onerror="this.remove()">` : ''}<div class="s-np-txt">` +
+        `<div class="s-np-title">${esc(p.title)}${p.artist ? ` <span>· ${esc(p.artist)}</span>` : ''}</div>` +
+        `<div class="s-np-where">${icon('music')} ${esc(members.map((m) => m.name).join(' + '))}</div></div></div>`);
+    }
+    const box = $('s-music'), html = lines.join('');
+    if (box.innerHTML !== html) box.innerHTML = html; // don't reload the cover every 15 seconds
   }
   // nudge the content around a little every minute so nothing sits in one place all night
   setInterval(() => {

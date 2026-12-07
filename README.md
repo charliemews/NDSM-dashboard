@@ -196,6 +196,7 @@ The `icon` of a tile, speaker or music button is the name of a line icon:
 
 **Screensaver.**
 - **Daytime:** after `idleMinutes` without a touch, the screen shows a large clock, temperature, rain, the next boats and any alerts.
+- **Now playing:** while music plays, the song, artist and speakers, with a small dimmed cover (no cover at night). Paused music isn't shown.
 - **Night:** much dimmer, without the date.
 - **Built to stay dark:** pure black, dim warm text, no filled shapes (ferry lines and alerts are coloured text only), and it fades in.
 - **Waking it:** tap anywhere.

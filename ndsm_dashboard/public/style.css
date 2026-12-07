@@ -186,11 +186,22 @@ h3 { margin: 18px 0 8px; font-size: 14px; color: var(--muted); font-weight: 600;
 .s-alerts { margin-top: 28px; display: flex; flex-direction: column; gap: 8px; align-items: center; }
 .s-alerts .alert { background: none; padding: 0; font-size: 22px; color: #6fa88c; }
 .s-alerts .alert.warn { color: #c09a5e; }
+/* now playing: text plus a small cover, dimmed further so it isn't a bright square */
+.s-music { display: flex; flex-direction: column; align-items: center; gap: 10px; margin-top: 26px; }
+.s-music:empty { display: none; }
+.s-np { display: flex; align-items: center; gap: 16px; max-width: 760px; text-align: left; }
+.s-np img { width: 64px; height: 64px; border-radius: 10px; object-fit: cover; flex: none; opacity: .55; }
+.s-np-txt { min-width: 0; }
+.s-np-title { font-size: 26px; color: #d8cfc1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.s-np-title span { color: #8a8378; }
+.s-np-where { display: flex; align-items: center; gap: 6px; font-size: 17px; color: #8a8378; margin-top: 2px; }
+.s-np-where svg.i { width: 16px; height: 16px; color: #b97a5c; }
 #saver.ambient .saver-inner { opacity: .8; }
 /* night: only the essentials, very dim */
 #saver.night .saver-inner { opacity: .32; }
 #saver.night .s-clock { font-size: 160px; font-weight: 200; }
 #saver.night .s-date { display: none; }
+#saver.night .s-np img { display: none; }
 
 /* speaker inputs */
 .sources { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
