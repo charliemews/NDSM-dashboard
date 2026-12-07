@@ -886,6 +886,13 @@ async function homeAction(entity, action, value, single = false) {
     }
     if (!HA_LIVE) { for (const e of ids) await homeAction(e, action, value, true); return; }
   }
+  // a speaker's own power (the KEF Connector's media player, where the speaker has one)
+  if (action === 'power') {
+    const target = music.find((m) => m.entity === entity)?.sourceEntity || entity;
+    if (!allowed.has(target) || !target.startsWith('media_player.')) throw new Error('Not a speaker: ' + entity);
+    if (HA_LIVE) return void await haFetch(`/api/services/media_player/${value ? 'turn_on' : 'turn_off'}`, { method: 'POST', body: JSON.stringify({ entity_id: target }) });
+    return;
+  }
   if (action === 'source') entity = music.find((m) => m.entity === entity)?.sourceEntity || entity;
   // something started from a phone: play/pause, skip and volume go to the speaker's own entity
   else if (['play_pause', 'next', 'previous', 'volume', 'mute'].includes(action) && playingVia.has(entity)) entity = playingVia.get(entity);

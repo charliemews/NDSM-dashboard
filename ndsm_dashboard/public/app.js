@@ -1013,15 +1013,30 @@
     const p = musicData.find((x) => x.entity === entity);
     if (!p || !p.sources || p.sources.length < 2) return;
     infoLine = null;
-    openInfo(`<div class="is-head"><div class="is-title">${esc(p.name)}</div></div><div class="is-sub">Input</div><div id="inputs-list" class="inputs-list">${srcRow(p)}</div>`);
+    const power = p.power !== undefined ? `<button class="ls-power${p.power === 'on' ? ' on' : ''}" id="spk-power" aria-label="On or off">${icon('power')}</button>` : '';
+    openInfo(`<div class="is-head spk-head"><div class="is-title">${esc(p.name)}</div>${power}</div><div class="is-sub" id="spk-state">${p.power === 'on' ? 'On' : p.power ? 'Off' : 'Input'}</div><div id="inputs-list" class="inputs-list">${srcRow(p)}</div>`);
     inputsFor = entity;
   }
+  let powerAsked = 0; // just tapped: keep showing what was asked until the speaker reports it (or 8 s pass)
   function refreshInputs() {
     const p = inputsFor && !$('info-sheet').hidden && $('inputs-list') && musicData.find((x) => x.entity === inputsFor);
-    if (p && !inputBusy) $('inputs-list').innerHTML = srcRow(p);
+    if (!p) return;
+    if (!inputBusy) $('inputs-list').innerHTML = srcRow(p);
+    if ($('spk-power') && Date.now() - powerAsked > 8000) {
+      $('spk-power').classList.toggle('on', p.power === 'on');
+      $('spk-state').textContent = p.power === 'on' ? 'On' : 'Off';
+    }
   }
   let inputBusy = false;
   $('info-card').addEventListener('click', async (ev) => {
+    const pw = ev.target.closest('#spk-power');
+    if (pw && inputsFor) {
+      const on = !pw.classList.contains('on');
+      pw.classList.toggle('on', on); $('spk-state').textContent = on ? 'On' : 'Off';
+      powerAsked = Date.now();
+      [2000, 5000, 9000].forEach((ms) => setTimeout(loadHome, ms));
+      return act(inputsFor, 'power', on, null);
+    }
     const b = ev.target.closest('#inputs-list [data-src]');
     if (!b) return;
     for (const x of $('inputs-list').querySelectorAll('[data-src]')) x.classList.toggle('active', x === b);
