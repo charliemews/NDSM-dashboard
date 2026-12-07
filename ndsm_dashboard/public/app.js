@@ -316,6 +316,8 @@
     const at = t.finished && Date.parse(t.finished.at);
     return idle && at && Date.now() - at < 8 * 3600e3 ? t.finished.at : null;
   }
+  // the tile's own icon (a printer, say) where it's one of ours, else the washing machine
+  const applianceIcon = (t) => (t.icon && window.ICONS && window.ICONS[t.icon] ? t.icon : 'washing-machine');
   function applianceTile(t, base) {
     const key = finishKey(t), done = key != null;
     const idle = (t.idleStates || ['power_off', 'off']).includes(t.state);
@@ -345,17 +347,18 @@
     if (done) { const word = failed ? 'Failed' : 'Finished'; label = dismissed[t.entity] ? `${word}${when}` : `${word}${when} · tap to clear`; cls = dismissed[t.entity] ? '' : ' done'; }
     else if (t.state === 'reserved') label = 'Starts later' + (c && c.readyAt ? ` · ready ${fmtTime(Date.parse(c.readyAt))}` : '');
     else if (idle) label = hint || 'Off';
-    let live = '', running = null;
+    let live = '', running = null, saverState = null;
     if (!done && !idle && t.state !== 'reserved') {
       cls = ' on';
       label = (t.stateLabels || {})[t.state] || pretty(t.state);
-      // a 3D printer: percent done and layer x of y
+      // a 3D printer: percent done and layer x of y (the screensaver shows the percent, not the layers)
       const pct = Number.isFinite(t.progress) ? Math.round(t.progress) : null;
       if (pct != null) label += ` · ${pct}%`;
+      saverState = label;
       if (t.layers && t.layers.every(Number.isFinite) && t.layers[1] > 0) label += ` · layer ${t.layers[0]} of ${t.layers[1]}`;
       // live countdown to the finish time (LG reports it as a timestamp), ticking every second
       const end = washEnd(t, left);
-      running = { name: t.name, state: label, end };
+      running = { name: t.name, state: saverState || label, end, icon: applianceIcon(t) };
       if (end) {
         const total = remainingMinutes(t.total);
         live = ` · <span class="cd" data-end="${end}"></span> · ready ${fmtTime(end)}` +
@@ -366,7 +369,7 @@
     const tag = ctlHTML ? 'div' : 'button'; // controls are buttons, so the tile itself can't be one
     return { html: `<${tag} class="tile wide-row${cls}${ctlHTML ? ' has-ctl' : ''}" ${base}${tag === 'div' ? ' role="button"' : ''}><div class="ic">${itemIcon(t)}</div>
       <div><div class="nm">${esc(t.name)}</div><div class="st">${esc(label)}${live}</div></div>${ctlHTML ? `<div class="wash-ctl">${ctlHTML}</div>` : ''}${pickHTML}</${tag}>`,
-      alert: done && !dismissed[t.entity] ? t.name : null, running };
+      alert: done && !dismissed[t.entity] ? { name: t.name, failed, icon: applianceIcon(t) } : null, running };
   }
 
   // Air purifier: a normal tile, tap to turn on/off, press and hold for its modes and air readings.
@@ -813,7 +816,7 @@
   // that's about to start, ferry disruption, the washer's progress, then anything that's stopped working.
   function alertsHTML() {
     const card = (cls, ic, title, sub) => `<div class="alert ${cls}">${icon(ic)}<div class="a-txt"><div class="a-t">${title}</div>${sub ? `<div class="a-s">${sub}</div>` : ''}</div></div>`;
-    const out = homeAlerts.map((n) => card('done', 'circle-check', `${esc(n)} is finished`, ''));
+    const out = homeAlerts.map((a) => a.failed ? card('warn', a.icon, `${esc(a.name)} failed`, '') : card('done', 'circle-check', `${esc(a.name)} is finished`, ''));
     const soon = rainSoon();
     if (soon) out.push(card('rain', 'umbrella', soon.title, soon.sub));
     const warn = ferryData && (ferryData.alerts || []).find((a) => a.level === 'warn');
@@ -824,7 +827,7 @@
       const st = r.state === 'Pause' ? 'Paused' : r.state;
       const left = mins == null ? null : `${mins < 60 ? mins + ' min' : Math.floor(mins / 60) + ' h ' + String(mins % 60).padStart(2, '0') + ' min'} left`;
       const sub = [st !== 'Running' || !left ? st : '', left, r.end && 'ready ' + fmtTime(r.end)].filter(Boolean).join(' · ');
-      out.push(card('running', 'washing-machine', esc(r.name), esc(sub)));
+      out.push(card('running', r.icon || 'washing-machine', esc(r.name), esc(sub)));
     }
     // devices Home Assistant can't reach, once they've been gone 2 minutes (a quick reconnect isn't news)
     const off = Object.values(offlineSince).filter((o) => Date.now() - o.at >= 120e3).map((o) => o.name);
