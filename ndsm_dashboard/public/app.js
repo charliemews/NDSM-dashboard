@@ -1088,9 +1088,15 @@
     // a real input (the KEF on TV, optical...) shows its name; otherwise just the state, never "Music Assistant Queue"
     const realInput = onInput(p) && (p.sources || []).includes(p.source) && !/music assistant/i.test(p.source);
     const inGroup = musicData.some((m) => m.group && m.group.length > 1 && m.group.includes(p.entity) && isActive(m));
-    // the KEF's own power: Music Assistant says "Idle" whether the speaker is on or in standby
-    const off = ['off', 'standby'].includes(p.power) && !isActive(p);
-    const status = off ? 'Off' : realInput ? srcLabel(p.source) : inGroup && !isActive(p) ? 'In group' : p.power === 'on' && p.state === 'idle' ? 'On' : STATUS[p.state] || p.state;
+    // the KEF (it has its own power state): just Off, On, Playing or Paused, and the input when on one.
+    // Music Assistant alone says "Idle" whether the speaker is on or in standby.
+    const kefStatus = () => {
+      if (p.state === 'unavailable' && !p.power) return 'Unavailable';
+      if (isActive(p) || inGroup) return p.state === 'paused' ? 'Paused' : 'Playing';
+      if (['off', 'standby'].includes(p.power)) return 'Off';
+      return realInput ? 'On · ' + srcLabel(p.source) : 'On';
+    };
+    const status = p.power !== undefined ? kefStatus() : realInput ? srcLabel(p.source) : inGroup && !isActive(p) ? 'In group' : STATUS[p.state] || p.state;
     return `<div class="spk${realInput ? ' on-input' : ''}${groupedNow.has(p.entity) ? ' grouped' : ''}">${volRow(p, status)}</div>`; // inputs: press and hold the slider
   }
   // update the panel in place: only cards that changed are replaced, so art and progress don't flicker
