@@ -911,3 +911,8 @@ html.modal-open, html.modal-open body { position: fixed; inset: 0; width: 100%; 
 .inputs-list .sources button { padding: 16px; font-size: 17px; border-radius: 16px; }
 .inputs-list .sources button.busy { opacity: .55; }
 .spk-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+/* screensaver: outside, ferry and playing centred under the hairline, as a group and each within itself */
+.s-row { display: flex; justify-content: center; gap: 96px; }
+.s-col { display: flex; flex-direction: column; align-items: center; text-align: center; min-width: 0; }
+.s-col .s-big, .s-col .s-sunset { justify-content: center; }
+.s-col .s-np { max-width: 340px; text-align: left; }
