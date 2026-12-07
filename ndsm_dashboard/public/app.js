@@ -1206,11 +1206,11 @@
         refreshQueue(members[0].entity, members[0].title);
       }
     }
-    // nothing playing: keep the player's shape, with an empty cover that opens the search
+    // nothing playing: keep the player's shape; the empty cover and the text both open the search
     if (!cards.length) cards.push(`<div class="player np2 idle">
-      <div class="np-top"><button class="np-art np-pick" data-browse aria-label="Pick something to play">${icon('search')}</button><div class="np-main">
+      <div class="np-top"><button class="np-art np-pick" data-browse aria-label="Pick something to play">${icon('search')}</button><div class="np-main np-pick-text" data-browse role="button">
         <div class="np-status">Nothing playing</div>
-        <div class="title">Pick something to play</div><div class="artist">Tap the cover</div></div></div>
+        <div class="title">Pick something to play</div><div class="artist">Tap to search</div></div></div>
       <div class="controls">
         <button aria-label="Previous" disabled>${icon('skip-back')}</button>
         <button class="main" data-browse aria-label="Pick something to play">${icon('play')}</button>
