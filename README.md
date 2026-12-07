@@ -135,7 +135,8 @@ The older approach, a ▶ button that runs an iPad Shortcut (`musicShortcuts`), 
 | `ferry.timingPointCodes` | OVapi stop code(s) of the ferry stop. Leave empty for the NDSM pier (`30009902`). |
 | `screensaver.idleMinutes` | Screensaver after this many minutes without a touch. `0` turns it off. Default 10. |
 | `music` | Speakers, in display order (main speaker first). Each has `entity`, `name` and `icon`. Use the **Music Assistant** entity, so the dashboard shows and controls what Music Assistant plays. For the KEF, add `"sourceEntity"` with the **KEF Connector** entity: the input picker (Wi-Fi, Aux/Record player…) uses that one. Add `"secondary": true` to show a speaker as a slim volume row unless it's playing. |
-| *(Browse)* | No config needed: it uses the Music Assistant speakers in `music`. "Recently played" lists what you started from the dashboard (kept in `recent.json` next to `config.json`); below it are your Music Assistant playlists. The speakers you pick are remembered on the iPad. |
+| *(Browse)* | Uses the Music Assistant speakers in `music`. "Recently played" lists what you started from the dashboard (kept in `recent.json` next to `config.json`); below it are your Music Assistant playlists. The speakers you pick are remembered on the iPad. |
+| `musicAssistant` | Optional. `{ "url": "http://<pi-ip>:8095", "token": "…" }`. With a token (Music Assistant → Settings → Profile → Long-lived access tokens), Browse also shows your Apple Music recently played, stations (Stations for You, artist stations) and your own Apple Music playlists. Restart the app after changing it. |
 | `musicStart` | Start-music buttons (Music Assistant): `{ "name": "Dinner", "media": "playlist name", "players": ["media_player.<kef>", "media_player.<bathroom>"], "volume": 0.3, "icon": "play" }`. The first player leads; the others join it. `media` is a playlist name as Music Assistant shows it (or a URI); leave it out to resume what was playing. Optional: `"type"` (`playlist`, `album`, `artist`, `track` or `radio`; default `playlist`) and `"radio": true` to keep playing similar music afterwards. |
 | `musicShortcuts` | Older alternative: buttons that run an iPad Shortcut, `{ "name": "button text", "shortcut": "exact Shortcut name", "icon": "play" }`. iPadOS asks for permission each time. |
 | `sourceLabels` | Friendly names for speaker inputs, e.g. `"analog": "Record player"`. Matching ignores upper and lower case. |
@@ -148,7 +149,9 @@ The older approach, a ▶ button that runs an iPad Shortcut (`musicShortcuts`), 
 
 | Entity | Tile |
 |---|---|
-| `light`, `switch`, `fan`, `input_boolean` | Tap to toggle on/off. For lights that can dim, press and hold for brightness, and white tone and colour where the light supports them. |
+| `light`, `switch`, `fan`, `input_boolean` | Tap to toggle on/off. For lights that can dim, press and hold for brightness, white tone, a colour wheel, and Hue effects (Sparkle, Glisten, Prism...) where the light supports them. |
+| *(rooms)* | Each room with lights gets an **All on / All off** button next to its name, for every light tile in that room. |
+| *(group)* | Add `"entities": ["light.a", "light.b"]` to a tile to drive several lights or blinds as one (`entity` is the first of them). It shows On/Open if any of them is, e.g. "On · 1 of 3". |
 | `scene`, `script` | Tap to run. |
 | `climate` | Full-width row with − / + for the target temperature (0.5° steps). |
 | `cover` (blinds) | Tap to open/close. |

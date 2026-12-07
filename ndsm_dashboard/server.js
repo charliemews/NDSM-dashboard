@@ -217,7 +217,8 @@ async function buienradarRain() {
 
 // ---------------------------------------------------------------- smart home (Home Assistant or demo)
 const ha = { ...(config.homeAssistant || {}) };
-const hasOwnToken = ha.token && !String(ha.token).startsWith('PASTE');
+// (a Music Assistant token pasted here by mistake doesn't count: Home Assistant would refuse it)
+const hasOwnToken = ha.token && !String(ha.token).startsWith('PASTE') && ha.token !== config.musicAssistant?.token;
 // As an add-on, talk to Home Assistant through the Supervisor: no token needed.
 if (IN_ADDON && !hasOwnToken) { ha.url = 'http://supervisor/core'; ha.token = process.env.SUPERVISOR_TOKEN; }
 const HA_LIVE = Boolean(ha.url && ha.token && !String(ha.token).startsWith('PASTE'));
@@ -225,11 +226,13 @@ const tiles = config.tiles || [];
 const music = config.music || [];
 const musicStart = config.musicStart || [];
 const musicEntities = music.flatMap((m) => [m.entity, m.sourceEntity].filter(Boolean));
-const allowed = new Set([...tiles.filter((t) => t.kind !== 'appliance').map((t) => t.entity), ...musicEntities]);
+// a tile can drive several entities at once ("entities": [...], e.g. three lamps or two blinds)
+const members = (t) => (Array.isArray(t.entities) && t.entities.length ? t.entities : [t.entity]);
+const allowed = new Set([...tiles.filter((t) => t.kind !== 'appliance').flatMap(members), ...musicEntities]);
 // entities the dashboard may read (appliance tiles also read a remaining-time sensor)
-const readable = new Set([...tiles.flatMap((t) => [t.entity, t.remainingEntity].filter(Boolean)), ...musicEntities]);
+const readable = new Set([...tiles.flatMap((t) => [...members(t), t.remainingEntity].filter(Boolean)), ...musicEntities]);
 const demoStart = Date.now();
-const demoState = Object.fromEntries(tiles.map((t) => [t.entity, demoInitial(t)]));
+const demoState = Object.fromEntries(tiles.flatMap((t) => members(t).map((e) => [e, demoInitial(t)])));
 // demo: the first two speakers play the same song together (like KEF + Bathroom over AirPlay); DEMO_MUSIC_IDLE=1 starts with nothing playing
 music.forEach((m, i) => {
   demoState[m.entity] = i < 2 && !process.env.DEMO_MUSIC_IDLE
@@ -254,7 +257,8 @@ function demoInitial(t) {
     const i = tiles.indexOf(t) % 3;
     const modes = [['color_temp', 'xy'], ['brightness'], ['onoff']][i];
     return { state: i === 2 ? 'off' : 'on', attributes: { supported_color_modes: modes, ...(i < 2 ? { brightness: 150 } : {}),
-      ...(i === 0 ? { color_mode: 'color_temp', color_temp_kelvin: 2700, min_color_temp_kelvin: 2000, max_color_temp_kelvin: 6535 } : {}) } };
+      ...(i === 0 ? { color_mode: 'color_temp', color_temp_kelvin: 2700, min_color_temp_kelvin: 2000, max_color_temp_kelvin: 6535 } : {}),
+      ...(t.icon === 'sparkles' ? { supported_color_modes: ['color_temp', 'xy'], effect: null, effect_list: ['off', 'candle', 'fire', 'prism', 'sparkle', 'opal', 'glisten', 'underwater', 'cosmos', 'sunbeam', 'enchant'] } : {}) } };
   }
   return { state: Math.random() > 0.5 ? 'on' : 'off', attributes: {} };
 }
@@ -320,11 +324,24 @@ async function homeState() {
     tiles: tiles.map((t) => ({
       ...t,
       room: t.room || areas[t.entity] || 'Other',
-      state: states[t.entity]?.state ?? 'unavailable',
-      attributes: states[t.entity]?.attributes || {},
+      ...combined(t, states),
       remaining: t.remainingEntity ? { state: states[t.remainingEntity]?.state, unit: states[t.remainingEntity]?.attributes?.unit_of_measurement } : undefined,
     })),
   };
+}
+
+// One state for a tile: a single entity as is; a group is "on" if any light is on, "open" if any blind
+// is open, moving if any is moving. Unavailable members are left out unless all of them are.
+function combined(t, states) {
+  const ids = members(t);
+  if (ids.length === 1) return { state: states[t.entity]?.state ?? 'unavailable', attributes: states[t.entity]?.attributes || {} };
+  const all = ids.map((e) => states[e] || { state: 'unavailable', attributes: {} });
+  const live = all.filter((s) => s.state !== 'unavailable');
+  if (!live.length) return { state: 'unavailable', attributes: all[0].attributes, count: { of: ids.length, live: 0 } };
+  const has = (st) => live.some((s) => s.state === st);
+  const state = has('on') ? 'on' : has('opening') ? 'opening' : has('closing') ? 'closing' : has('open') ? 'open' : live[0].state;
+  const lead = live.find((s) => s.state === state) || live[0];
+  return { state, attributes: lead.attributes, count: { of: ids.length, live: live.length, on: live.filter((s) => s.state === state).length } };
 }
 
 // Light settings from the press-and-hold panel: { on, brightness_pct, color_temp_kelvin, hs_color }.
@@ -339,6 +356,8 @@ function lightSettings(v) {
     const h = num(v.hs_color[0], 0, 360), s = num(v.hs_color[1], 0, 100);
     if (h !== undefined && s !== undefined) { out.hs_color = [h, s]; delete out.color_temp_kelvin; }
   }
+  // Hue effects (sparkle, glisten, prism...): a short lowercase name from the light's own effect_list
+  if (typeof v?.effect === 'string' && /^[a-z0-9_ ]{1,30}$/.test(v.effect)) out.effect = v.effect;
   return out;
 }
 
@@ -472,11 +491,48 @@ async function maCall(service, data) {
 }
 
 const MEDIA_TYPES = ['artist', 'album', 'playlist', 'track', 'radio'];
+// artwork: a plain URL (Home Assistant's answers) or Music Assistant's metadata.images; Apple's CDN resizes by URL
+const itemImage = (i) => {
+  const url = typeof i.image === 'string' ? i.image
+    : (i.metadata?.images || []).find((x) => /^https:\/\//.test(x.path || '') && x.remotely_accessible !== false)?.path;
+  return url && /^https:\/\//.test(url) ? url.replace(/\/\d+x\d+(\w*)\.(jpg|jpeg|png|webp)$/, '/300x300$1.jpg') : null;
+};
 const slimItem = (i) => ({
   name: String(i.name || ''), uri: String(i.uri || ''), type: MEDIA_TYPES.includes(i.media_type) ? i.media_type : 'track',
   sub: (i.artists || []).map((a) => a.name).filter(Boolean).join(', '),
-  image: typeof i.image === 'string' && /^https:\/\//.test(i.image) ? i.image.replace(/\/\d+x\d+bb\./, '/160x160bb.') : null,
+  image: itemImage(i),
+  ...(/\/playlist\/ra\./.test(i.uri || '') ? { label: 'Station' } : {}),
 });
+const dedupe = (items) => { const seen = new Set(); return items.filter((i) => i.uri && !seen.has(i.uri) && seen.add(i.uri)); };
+
+// Music Assistant's own API, for what Home Assistant doesn't pass on: your Apple Music playlists,
+// stations and recently played. Needs "musicAssistant": { "url", "token" } in config.json.
+const maDirect = config.musicAssistant?.token && config.musicAssistant.token !== 'PASTE_TOKEN_HERE' ? config.musicAssistant : null;
+async function maApi(command, args) {
+  const r = await fetch(String(maDirect.url || 'http://homeassistant.local:8095').replace(/\/$/, '') + '/api', {
+    method: 'POST', signal: AbortSignal.timeout(20000),
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${maDirect.token}` },
+    body: JSON.stringify({ command, args: args || {}, message_id: 1 }),
+  });
+  if (r.status === 401) throw new Error('Music Assistant refused the token in config.json');
+  if (!r.ok) throw new Error(`Music Assistant: ${r.status} ${(await r.text()).slice(0, 120)}`);
+  return r.json();
+}
+// Apple Music shelves for Browse; cached for a couple of minutes (Apple rate-limits Music Assistant).
+function appleShelves() {
+  return cached('apple-shelves', 2 * 60e3, async () => {
+    const am = (await maApi('providers')).find((p) => p.domain === 'apple_music');
+    if (!am) return [];
+    const get = (p) => maApi('music/browse', { path: `${am.instance_id}://${p}` }).catch(() => []);
+    const [played, forYou, stations, lists] = await Promise.all(['recommendations/recently_played', 'recommendations/stations_for_you', 'stations', 'playlists'].map(get));
+    const items = (l) => (Array.isArray(l) ? l : []).filter((i) => i.is_playable && i.media_type !== 'folder').map(slimItem);
+    return [
+      { title: 'Apple Music recently played', items: dedupe(items(played)).slice(0, 20) },
+      { title: 'Stations', items: dedupe([...items(forYou), ...items(stations)]) },
+      { title: 'Your playlists', items: dedupe(items(lists)) },
+    ];
+  });
+}
 
 // What was started from the dashboard, newest first. Kept next to config.json so it survives restarts and updates.
 const RECENT_PATH = path.join(path.dirname(CONFIG_PATH), 'recent.json');
@@ -491,13 +547,24 @@ async function musicBrowse(q) {
   q = q.trim().slice(0, 100);
   if (!HA_LIVE) {
     const demo = ['Holocene', 'Folded', 'Afro-Soul Mix'].map((name, i) => ({ name, uri: 'demo://' + i, type: ['track', 'track', 'playlist'][i], sub: ['Bon Iver', 'Kehlani', ''][i], image: null }));
-    return { sections: q ? [{ title: 'Results', items: demo.filter((d) => d.name.toLowerCase().includes(q.toLowerCase())) }] : [{ title: 'Recently played', items: recent }, { title: 'Playlists', items: demo.slice(2) }] };
+    const tiles = (names, label) => names.map((name, i) => ({ name, uri: `demo://${label}/${i}`, type: 'playlist', sub: '', image: null, ...(label === 'st' ? { label: 'Station' } : {}) }));
+    return { sections: q ? [{ title: 'Results', items: demo.filter((d) => d.name.toLowerCase().includes(q.toLowerCase())) }]
+      : [{ title: 'Recently played', items: recent, shelf: true },
+        { title: 'Stations', items: tiles(['Your Station', 'Discovery Station', 'Kehlani & Similar Artists', 'Sampha & Similar Artists', 'Olivia Dean & Similar Artists'], 'st'), shelf: true },
+        { title: 'Your playlists', items: tiles(['Chill Vibes', 'Favourite Songs', 'Full DJ Sets', 'Naughties RnB', 'My Shazam Tracks', 'April 2026'], 'pl'), shelf: true }].filter((s) => s.items.length) };
   }
   if (!q) {
+    // played from the dashboard first, then Apple Music's own recently played, stations and your playlists
+    const apple = maDirect ? await appleShelves().catch((e) => { console.error('Apple Music shelves:', e.message); return null; }) : null;
+    if (apple) {
+      const [played, ...rest] = apple;
+      return { sections: [{ title: 'Recently played', items: dedupe([...recent, ...played.items]).slice(0, 20) }, ...rest]
+        .map((s) => ({ ...s, shelf: true })).filter((s) => s.items.length) };
+    }
     const lib = await maCall('get_library', { media_type: 'playlist', limit: 24 }).catch(() => ({}));
     return { sections: [
-      { title: 'Recently played', items: recent },
-      { title: 'Your playlists', items: (lib.items || []).map(slimItem) },
+      { title: 'Recently played', items: recent, shelf: true },
+      { title: 'Your playlists', items: (lib.items || []).map(slimItem), shelf: true },
     ].filter((s) => s.items.length) };
   }
   const r = await maCall('search', { name: q, media_type: ['artist', 'album', 'playlist', 'track'], limit: 6 });
@@ -522,8 +589,41 @@ async function musicPlay(body) {
 }
 
 // action: toggle | activate | open | close | lock | unlock | set_temperature (value) | light (settings)
-async function homeAction(entity, action, value) {
+// Every light tile in a room on or off at once (the button next to the room name).
+async function roomLights(room, on) {
+  const areas = await haAreas();
+  const ids = tiles.filter((t) => (t.room || areas[t.entity] || 'Other') === room && t.entity.startsWith('light.')).flatMap(members);
+  if (!ids.length) throw new Error('No lights in ' + room);
+  if (HA_LIVE) return void await haFetch(`/api/services/light/${on ? 'turn_on' : 'turn_off'}`, { method: 'POST', body: JSON.stringify({ entity_id: ids }) });
+  for (const e of ids) demoState[e].state = on ? 'on' : 'off';
+}
+
+async function homeAction(entity, action, value, single = false) {
+  if (action === 'room_lights') return roomLights(String(value?.room || ''), Boolean(value?.on));
   if (!allowed.has(entity)) throw new Error('Entity not in config: ' + entity);
+  // a group tile acts on all its entities
+  const group = !single && tiles.find((t) => t.entity === entity && members(t).length > 1);
+  if (group) {
+    const ids = members(group), domain = entity.split('.')[0];
+    if (action === 'toggle' && domain === 'light') {
+      // anything on: all off; else all on (instead of flipping each one)
+      const states = HA_LIVE ? await Promise.all(ids.map((e) => haFetch('/api/states/' + e).catch(() => null))) : ids.map((e) => demoState[e]);
+      action = states.some((s) => s && s.state === 'on') ? 'light_off' : 'light_on';
+    }
+    if (action === 'light_on' || action === 'light_off') {
+      if (HA_LIVE) return void await haFetch(`/api/services/light/${action === 'light_on' ? 'turn_on' : 'turn_off'}`, { method: 'POST', body: JSON.stringify({ entity_id: ids }) });
+      for (const e of ids) demoState[e].state = action === 'light_on' ? 'on' : 'off';
+      return;
+    }
+    if (HA_LIVE && (action === 'open' || action === 'close')) {
+      return void await haFetch(`/api/services/cover/${action}_cover`, { method: 'POST', body: JSON.stringify({ entity_id: ids }) });
+    }
+    if (HA_LIVE && action === 'light') {
+      const { off, ...settings } = lightSettings(value);
+      return void await haFetch(`/api/services/light/${off ? 'turn_off' : 'turn_on'}`, { method: 'POST', body: JSON.stringify({ entity_id: ids, ...settings }) });
+    }
+    if (!HA_LIVE) { for (const e of ids) await homeAction(e, action, value, true); return; }
+  }
   if (action === 'source') entity = music.find((m) => m.entity === entity)?.sourceEntity || entity;
   const domain = entity.split('.')[0];
   if (action === 'light') {
@@ -538,6 +638,7 @@ async function homeAction(entity, action, value) {
     if (settings.brightness_pct) s.attributes.brightness = Math.round(settings.brightness_pct * 2.55);
     if (settings.color_temp_kelvin) Object.assign(s.attributes, { color_mode: 'color_temp', color_temp_kelvin: settings.color_temp_kelvin, hs_color: null });
     if (settings.hs_color) Object.assign(s.attributes, { color_mode: 'hs', hs_color: settings.hs_color, color_temp_kelvin: null });
+    if (settings.effect) s.attributes.effect = settings.effect === 'off' ? null : settings.effect;
     return;
   }
   const call = {
