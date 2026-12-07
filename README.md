@@ -85,7 +85,6 @@ What to fill in:
 - [ ] **The washing machine tile**: its status and remaining-time sensors.
 - [ ] **`music`**: KEF first, then the Bathroom HomePod, then the living room HomePod with `"secondary": true`.
 - [ ] **`share`**: your Wi-Fi name and password, preferably a guest network.
-- [ ] **`ferry.walkMinutes`**: your walk to the pier.
 
 ## 5. Set up the iPad (iPad)
 
@@ -133,7 +132,6 @@ The older approach, a ▶ button that runs an iPad Shortcut (`musicShortcuts`), 
 | `port` | Port the dashboard runs on. Leave it at 8080 for the add-on. |
 | `location` | `name`, `lat` and `lon` for weather and rain. Default: NDSM. |
 | `ferry.lines` | Order of the ferry lines on screen, e.g. `["F7", "F4"]`. |
-| `ferry.walkMinutes` | Your walk to the pier. The ferry card shows the first boat you can still make, and the timetable outlines it. `0` treats every boat as catchable. |
 | `ferry.timingPointCodes` | OVapi stop code(s) of the ferry stop. Leave empty for the NDSM pier (`30009902`). |
 | `screensaver.idleSeconds` | Screensaver after this many seconds without a touch. `0` turns it off. Default 30. (The old `idleMinutes` setting is ignored.) |
 | `music` | Speakers, in display order (main speaker first). Each has `entity`, `name` and `icon`. Use the **Music Assistant** entity, so the dashboard shows and controls what Music Assistant plays. For the KEF, add `"sourceEntity"` with the **KEF Connector** entity: the input picker (Wi-Fi, Aux/Record player…) uses that one. Add `"secondary": true` to show a speaker as a slim volume row unless it's playing. Music started from a phone (Apple Music over AirPlay, Spotify Connect) isn't Music Assistant's, so the dashboard also looks at the speaker's own entity: `sourceEntity` by default, or list others in `"nowPlayingFrom"` (e.g. a HomePod's **Apple TV** integration entity). When one of those is playing and Music Assistant isn't, the panel shows that song ("via Apple Music") and play/pause, skip and volume go to it. |
@@ -193,7 +191,6 @@ The `icon` of a tile, speaker or music button is the name of a line icon:
 **Ferries.** Departures update every 30 seconds.
 - **Live dot:** a green dot means the boat is tracked live.
 - **Delays:** `+2` means 2 minutes late.
-- **Leave in N min:** based on `walkMinutes`.
 - **Alerts:** these appear in the ferry panel and as a banner. They come from GVB service messages for the stop, and from cancellations or delays of 5+ minutes in the next hour. I couldn't confirm that GVB publishes ferry service messages in this feed. Cancellations and delays show either way.
 
 **Music.**

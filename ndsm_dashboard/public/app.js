@@ -3,7 +3,7 @@
   const $ = (id) => document.getElementById(id);
   const TZ = 'Europe/Amsterdam';
   const fmtTime = (d) => new Date(d).toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit', timeZone: TZ });
-  let cfg = { ferry: { lines: [], walkMinutes: 0 }, location: {} };
+  let cfg = { ferry: { lines: [] }, location: {} };
   let ferryData = null;
   let weatherData = null;
   let rainSummary = null;
@@ -149,7 +149,6 @@
       `<div class="f-alert ${a.level}"><span>${icon(a.level === 'warn' ? 'triangle-alert' : 'info')}</span><span>${esc(a.text)}${a.source ? `<span class="src">${esc(a.source)} service message</span>` : ''}</span></div>`).join('');
     renderAlerts();
     const now = Date.now();
-    const walk = cfg.ferry.walkMinutes || 0;
     const deps = ferryData.departures.filter((d) => new Date(d.expected) > now - 30e3);
     // group by line + destination; order by the configured line order, then by next departure
     const groups = new Map();
@@ -169,8 +168,8 @@
     $('ferries').innerHTML = sorted.map((list) => {
       const minsTo = (d) => Math.round((new Date(d.expected) - now) / 60e3);
       const delay = (d) => Math.round((new Date(d.expected) - new Date(d.planned)) / 60e3);
-      // first boat you can still make on foot
-      const catchable = list.filter((d) => !d.cancelled && minsTo(d) >= walk);
+      // the next boat that's running (whether to run for it is up to you)
+      const catchable = list.filter((d) => !d.cancelled && minsTo(d) >= 0);
       const next = catchable[0] || list[0];
       const m = minsTo(next);
       const lateTag = (d) => delay(d) >= 1 ? `<span class="late">+${delay(d)}</span>` : '';
@@ -207,7 +206,6 @@
 
   function ferrySheetHTML(line, dest) {
     const now = Date.now(), end = nightEnd();
-    const walk = cfg.ferry.walkMinutes || 0;
     const all = ferryData.departures.filter((d) => d.line === line && d.destination === dest);
     const tonight = all.filter((d) => new Date(d.expected) > now - 30e3 && new Date(d.planned) < end);
     const running = tonight.filter((d) => !d.cancelled);
@@ -217,12 +215,12 @@
     const horizon = Math.max(...ferryData.departures.map((d) => new Date(d.expected).getTime()));
     const sure = last && (horizon - new Date(last.expected).getTime() >= 45 * 60e3 || all.some((d) => new Date(d.planned) >= end));
     const delay = (d) => Math.round((new Date(d.expected) - new Date(d.planned)) / 60e3);
-    const nextIdx = running.findIndex((d) => new Date(d.expected) - now >= walk * 60e3);
+    const nextIdx = running.findIndex((d) => new Date(d.expected) >= now);
     const cells = tonight.map((d) => {
       const cls = [d.cancelled ? 'cancel' : '', d === last && sure ? 'last' : '', d === running[nextIdx] ? 'next' : ''].join(' ');
       return `<span class="tt ${cls}">${fmtTime(d.expected)}${delay(d) >= 1 && !d.cancelled ? `<small>+${delay(d)}</small>` : ''}${d === last && sure ? '<em>last boat</em>' : ''}</span>`;
     }).join('');
-    // just the timetable: the last boat is marked once it's certain, the next one you can make is outlined
+    // just the timetable: the last boat is marked once it's certain, the next one is outlined
     return `<div class="is-head"><div class="is-title"><span class="line-badge ${esc(line)}">${esc(line)}</span>${esc(dest)}</div></div>
       ${cells ? `<div class="tt-grid">${cells}</div>` : '<div class="empty">No more boats in the feed tonight.</div>'}`;
   }
