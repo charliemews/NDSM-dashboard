@@ -78,10 +78,12 @@
         `<span class="sun"><span class="sun-t">${icon('sunrise')}<b>${fmtTime(w.today.sunrise)}</b></span><span class="sun-t">${icon('sunset')}<b>${fmtTime(w.today.sunset)}</b></span></span>`;
       weatherData = w;
       renderRain(w.rain);
-      $('hourly').innerHTML = w.hourly.slice(1, 7).map((h) => {
+      // chance of rain per hour; the row is left out when none of the hours reaches 20%
+      const hours = w.hourly.slice(1, 7), showPop = hours.some((h) => h.pop >= 20);
+      $('hourly').innerHTML = hours.map((h) => {
         const x = wmo(h.code, h.isDay);
         return `<div class="hour"><div class="muted">${fmtTime(h.time).slice(0, 2)}h</div><div class="ic">${x.icon}</div>
-          <div class="t">${Math.round(h.temp)}°</div><div class="p">${h.pop >= 20 ? h.pop + '%' : ''}</div></div>`;
+          <div class="t">${Math.round(h.temp)}°</div>${showPop ? `<div class="p${h.pop >= 20 ? '' : ' low'}">${h.pop ?? 0}%</div>` : ''}</div>`;
       }).join('');
       setError('Weather', w.mock ? 'mock data' : null);
     } catch (e) { setError('Weather', e.message); }
@@ -216,20 +218,13 @@
     const delay = (d) => Math.round((new Date(d.expected) - new Date(d.planned)) / 60e3);
     const nextIdx = running.findIndex((d) => new Date(d.expected) - now >= walk * 60e3);
     const cells = tonight.map((d) => {
-      const cls = [d.cancelled ? 'cancel' : '', d === last ? 'last' : '', d === running[nextIdx] ? 'next' : '', new Date(d.expected) - now < walk * 60e3 ? 'gone' : ''].join(' ');
-      return `<span class="tt ${cls}">${fmtTime(d.expected)}${delay(d) >= 1 && !d.cancelled ? `<small>+${delay(d)}</small>` : ''}</span>`;
+      const cls = [d.cancelled ? 'cancel' : '', d === last && sure ? 'last' : '', d === running[nextIdx] ? 'next' : '', new Date(d.expected) - now < walk * 60e3 ? 'gone' : ''].join(' ');
+      return `<span class="tt ${cls}">${fmtTime(d.expected)}${delay(d) >= 1 && !d.cancelled ? `<small>+${delay(d)}</small>` : ''}${d === last && sure ? '<em>last boat</em>' : ''}</span>`;
     }).join('');
-    let banner = '';
-    if (last) {
-      const leaveBy = new Date(new Date(last.expected).getTime() - walk * 60e3);
-      banner = sure
-        ? `<div class="tt-last">${icon('moon')}<div><b>Last boat tonight: ${fmtTime(last.expected)}</b>${walk ? `<span>Leave home by ${fmtTime(leaveBy)}</span>` : ''}</div></div>`
-        : `<div class="tt-last unsure">${icon('clock')}<div><b>Last listed so far: ${fmtTime(last.expected)}</b><span>GVB only publishes a few hours ahead. The real last boat shows here later in the evening.</span></div></div>`;
-    }
+    // just the timetable; the last boat is marked in it. Until GVB publishes that far, a quiet note says so.
+    const note = last && !sure ? '<div class="tt-note">More boats appear here later. GVB publishes a few hours ahead.</div>' : '';
     return `<div class="is-head"><div class="is-title"><span class="line-badge ${esc(line)}">${esc(line)}</span>${esc(dest)}</div></div>
-      <div class="is-sub">From NDSM, the rest of tonight</div>
-      ${banner}
-      ${cells ? `<div class="tt-grid">${cells}</div>` : '<div class="empty">No more boats in the feed tonight.</div>'}`;
+      ${cells ? `<div class="tt-grid">${cells}</div>${note}` : '<div class="empty">No more boats in the feed tonight.</div>'}`;
   }
   $('ferries').addEventListener('click', (e) => {
     const c = e.target.closest('.line-card'); if (!c || !ferryData) return;

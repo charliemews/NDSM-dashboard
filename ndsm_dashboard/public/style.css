@@ -681,3 +681,11 @@ html.modal-open, html.modal-open body { position: fixed; inset: 0; width: 100%; 
 .wash-pick { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
 .wash-h { border: 0; border-radius: 14px; padding: 8px 12px; font: inherit; font-size: 15px; font-weight: 700; background: var(--panel); color: var(--text); display: flex; flex-direction: column; align-items: center; line-height: 1.15; cursor: pointer; }
 .wash-h small { font-size: 11px; font-weight: 600; color: var(--muted); }
+/* ferry timetable: last boat marked in the grid, note when GVB hasn't published that far */
+.tt em { display: block; font-style: normal; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; margin-top: 2px; }
+.tt-note { color: var(--muted); font-size: 14px; margin-top: 14px; }
+#info-card .tt-grid { margin-top: 16px; }
+.hour .p.low { color: var(--muted); opacity: .7; }
+.tt { display: flex; flex-wrap: wrap; justify-content: center; align-content: center; align-items: baseline; column-gap: 3px; }
+.tt small { margin-left: 0; }
+.tt em { flex-basis: 100%; }
