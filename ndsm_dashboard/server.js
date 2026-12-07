@@ -234,7 +234,12 @@ const HA_LIVE = Boolean(ha.url && ha.token && !String(ha.token).startsWith('PAST
 const tiles = config.tiles || [];
 const music = config.music || [];
 const musicStart = config.musicStart || [];
-const musicEntities = music.flatMap((m) => [m.entity, m.sourceEntity].filter(Boolean));
+// Music started outside Music Assistant (Spotify Connect, AirPlay from a phone) shows on the speaker's own
+// entity, not on Music Assistant's. "nowPlayingFrom" lists those entities (default: sourceEntity); when
+// Music Assistant isn't playing there and one of them is, the panel shows and controls that one instead.
+const nativeOf = (m) => (Array.isArray(m.nowPlayingFrom) ? m.nowPlayingFrom : m.nowPlayingFrom ? [m.nowPlayingFrom] : m.sourceEntity ? [m.sourceEntity] : []);
+const musicEntities = [...new Set(music.flatMap((m) => [m.entity, m.sourceEntity, ...nativeOf(m)].filter(Boolean)))];
+const playingVia = new Map(); // MA entity -> native entity that's playing right now
 // a tile can drive several entities at once ("entities": [...], e.g. three lamps or two blinds)
 const members = (t) => (Array.isArray(t.entities) && t.entities.length ? t.entities : [t.entity]);
 // Indoor temperature next to "Home": "indoorTemperature" in config.json (one sensor or a list), e.g. the
@@ -359,13 +364,19 @@ async function homeState() {
     indoor,
     musicError: musicError && Date.now() - musicError.at < 60e3 ? musicError.text : null,
     music: music.map((m) => {
-      const a = states[m.entity]?.attributes || {};
+      let a = states[m.entity]?.attributes || {}, state = states[m.entity]?.state ?? 'unavailable';
+      // Music Assistant has nothing on (or only a title-less stream): look at the speaker's own entity
+      const maBusy = (state === 'playing' || state === 'paused') && a.media_title;
+      const via = maBusy ? null : nativeOf(m).find((e) => ['playing', 'paused'].includes(states[e]?.state) && (states[e].state === 'playing' || states[e].attributes?.media_title));
+      if (via) { a = { ...states[via].attributes, group_members: a.group_members, source_list: a.source_list }; state = states[via].state; playingVia.set(m.entity, via); }
+      else playingVia.delete(m.entity);
       // inputs can come from a separate entity (e.g. the KEF Connector while Music Assistant plays)
       const src = m.sourceEntity ? states[m.sourceEntity]?.attributes || {} : a;
       if (a.entity_picture) artPaths.set(m.entity, a.entity_picture);
       return {
         ...m,
-        state: states[m.entity]?.state ?? 'unavailable',
+        // shown after the artist: "via Apple Music" (Apple's own entities call it "Music"), else "via AirPlay"
+        state, via: via ? ({ Music: 'Apple Music' }[a.app_name] || a.app_name || 'AirPlay') : undefined,
         title: a.media_title, artist: a.media_artist, album: a.media_album_name, app: a.app_name,
         source: src.source, sources: src.source_list || [],
         volume: a.volume_level, muted: a.is_volume_muted,
@@ -751,6 +762,8 @@ async function homeAction(entity, action, value, single = false) {
     if (!HA_LIVE) { for (const e of ids) await homeAction(e, action, value, true); return; }
   }
   if (action === 'source') entity = music.find((m) => m.entity === entity)?.sourceEntity || entity;
+  // something started from a phone: play/pause, skip and volume go to the speaker's own entity
+  else if (['play_pause', 'next', 'previous', 'volume', 'mute'].includes(action) && playingVia.has(entity)) entity = playingVia.get(entity);
   const domain = entity.split('.')[0];
   if (action === 'light') {
     if (domain !== 'light') throw new Error('Not a light: ' + entity);

@@ -793,7 +793,7 @@
     return `<div class="player np2${p.state === 'playing' || opt.starting ? ' playing' : ''}${opt.starting ? ' starting' : ''}">
       <div class="np-top">${art}<div class="np-main">
         <div class="np-status">${esc(status)} · ${esc(members.map((m) => m.name).join(' + '))}</div>
-        <div class="title">${esc(p.title || '')}</div><div class="artist">${esc([p.artist, p.album].filter(Boolean).join(' · '))}</div>
+        <div class="title">${esc(p.title || '')}</div><div class="artist">${esc([p.artist, p.album, p.via && 'via ' + p.via].filter(Boolean).join(' · '))}</div>
         ${progress}</div></div>
       <div class="controls">
         <button data-ma="previous" data-e="${esc(p.entity)}" aria-label="Previous" ${opt.starting ? 'disabled' : ''}>${icon('skip-back')}</button>
