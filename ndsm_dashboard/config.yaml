@@ -1,5 +1,5 @@
 name: NDSM Dashboard
-version: "1.20.1"
+version: "1.20.2"
 slug: ndsm_dashboard
 description: iPad dashboard with GVB ferries from NDSM, weather, rain radar and Home Assistant controls
 arch:

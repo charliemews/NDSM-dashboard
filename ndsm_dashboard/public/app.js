@@ -1097,9 +1097,9 @@
   function hideSaver() { saverMode = null; $('saver').hidden = true; lastTouch = Date.now(); sessionStorage.setItem('lastTouch', String(lastTouch)); }
   function checkIdle() {
     if (saverMode) return;
-    // screensaver.idleSeconds (default 30); the older idleMinutes still works
+    // screensaver.idleSeconds, default 30. The old idleMinutes (10 in earlier example configs) is ignored.
     const sc = cfg.screensaver || {};
-    const limit = sc.idleSeconds != null ? Number(sc.idleSeconds) : sc.idleMinutes != null ? Number(sc.idleMinutes) * 60 : 30;
+    const limit = sc.idleSeconds != null ? Number(sc.idleSeconds) : 30;
     if (limit > 0 && Date.now() - lastTouch >= limit * 1e3) showSaver();
   }
   function renderSaver() {
