@@ -200,7 +200,7 @@
   function openInfo(html) { $('info-card').innerHTML = html; $('info-sheet').hidden = false; $('info-card').scrollTop = 0; }
   function closeInfo() { $('info-sheet').hidden = true; infoLine = null; }
   let infoLine = null; // which ferry line the open timetable shows, so it can refresh
-  $('info-sheet').addEventListener('click', (e) => { if (e.target.id === 'info-sheet' || e.target.closest('.is-close')) closeInfo(); });
+  $('info-sheet').addEventListener('click', (e) => { if (e.target.id === 'info-sheet') closeInfo(); });
 
   function ferrySheetHTML(line, dest) {
     const now = Date.now(), end = nightEnd();
@@ -226,7 +226,7 @@
         ? `<div class="tt-last">${icon('moon')}<div><b>Last boat tonight: ${fmtTime(last.expected)}</b>${walk ? `<span>Leave home by ${fmtTime(leaveBy)}</span>` : ''}</div></div>`
         : `<div class="tt-last unsure">${icon('clock')}<div><b>Last listed so far: ${fmtTime(last.expected)}</b><span>GVB only publishes a few hours ahead. The real last boat shows here later in the evening.</span></div></div>`;
     }
-    return `<div class="is-head"><div class="is-title"><span class="line-badge ${esc(line)}">${esc(line)}</span>${esc(dest)}</div><button class="is-close">Close</button></div>
+    return `<div class="is-head"><div class="is-title"><span class="line-badge ${esc(line)}">${esc(line)}</span>${esc(dest)}</div></div>
       <div class="is-sub">From NDSM, the rest of tonight</div>
       ${banner}
       ${cells ? `<div class="tt-grid">${cells}</div>` : '<div class="empty">No more boats in the feed tonight.</div>'}`;
@@ -253,7 +253,7 @@
         <div class="wk-t">${Math.round(d.max)}°</div>
       </div>`;
     }).join('');
-    return `<div class="is-head"><div class="is-title">Next 7 days</div><button class="is-close">Close</button></div>
+    return `<div class="is-head"><div class="is-title">Next 7 days</div></div>
       <div class="wk">${rows || '<div class="empty">No forecast yet.</div>'}</div>`;
   }
   $('weather-panel').addEventListener('click', () => { if (weatherData) { infoLine = null; openInfo(weatherSheetHTML()); } });
@@ -468,7 +468,7 @@
         `<button data-fx="${esc(fx)}" class="${(a.effect || 'off') === fx ? 'on' : ''}">${esc(fx === 'off' ? 'None' : fx[0].toUpperCase() + fx.slice(1))}</button>`).join('')}</div>` : ''}
       ${swatches.length ? `<div class="ls-swatches">${swatches.map((s, i) =>
         `<button class="ls-swatch" data-sw="${i}" style="background:${s.css || hsCss(s.hs)}" aria-label="${s.label}"></button>`).join('')}</div>` : ''}
-      <button class="ls-done" id="ls-done">Done</button>`;
+`;
     $('ls-card').dataset.swatches = JSON.stringify(swatches);
     if (caps.colour) placeDot(a.hs_color ? a.hs_color[0] : hue, a.hs_color ? a.hs_color[1] : 0);
     updateSheetHead();
@@ -529,7 +529,7 @@
     if (id === 'ls-temp') sendLight({ color_temp_kelvin: v });
   });
   $('light-sheet').addEventListener('click', (ev) => {
-    if (ev.target.id === 'light-sheet' || ev.target.closest('#ls-done')) return closeSheet();
+    if (ev.target.id === 'light-sheet') return closeSheet();
     if (ev.target.closest('#ls-power')) {
       const t = tileByEntity(sheetEntity);
       return sendLight(t && t.state === 'on' ? { on: false } : { on: true });
@@ -850,7 +850,7 @@
   });
   $('mb-q').addEventListener('keydown', (e) => { if (e.key === 'Enter') { clearTimeout(browseTimer); $('mb-q').blur(); loadBrowse($('mb-q').value.trim()); } });
   $('music-browse').addEventListener('click', async (e) => {
-    if (e.target.id === 'music-browse' || e.target.closest('#mb-close')) return closeBrowse();
+    if (e.target.id === 'music-browse') return closeBrowse();
     const chip = e.target.closest('[data-sp]');
     if (chip) {
       chip.classList.toggle('on');

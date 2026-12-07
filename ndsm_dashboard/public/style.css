@@ -356,7 +356,6 @@ h2 .small, h2 .badge { font-family: -apple-system, BlinkMacSystemFont, "SF Pro T
 .ls-swatches { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
 .ls-swatch { width: 40px; height: 40px; border-radius: 50%; border: 2px solid rgba(239, 232, 220, .25); }
 .ls-swatch:active { transform: scale(.9); }
-.ls-done { display: block; width: 100%; margin-top: 20px; height: 50px; border-radius: 16px; border: 0; background: var(--panel-2); color: var(--text); font: inherit; font-weight: 600; font-size: 16px; }
 button.start { border: 0; font-family: inherit; cursor: pointer; }
 .start.busy { opacity: .5; pointer-events: none; }
 
@@ -366,7 +365,6 @@ button.start { border: 0; font-family: inherit; cursor: pointer; }
 .mb-top { display: flex; gap: 10px; }
 #mb-q { flex: 1; height: 50px; border-radius: 16px; border: 0; background: var(--panel-2); color: var(--text); font: inherit; font-size: 17px; padding: 0 16px; outline: none; -webkit-appearance: none; }
 #mb-q::placeholder { color: var(--muted); }
-.mb-close { border: 0; background: none; color: var(--muted); font: inherit; font-weight: 600; font-size: 16px; padding: 0 8px; }
 .mb-speakers { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 6px; }
 .mb-chip { border: 0; border-radius: 99px; padding: 9px 16px; font: inherit; font-size: 14px; font-weight: 600; background: var(--panel-2); color: var(--muted); }
 .mb-chip.on { background: var(--rust-soft); color: var(--rust-light); box-shadow: inset 0 0 0 1.5px var(--rust); }
@@ -568,7 +566,6 @@ button.line-card:active { transform: scale(.98); }
 .is-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .is-title { font-family: var(--serif); font-size: 28px; display: flex; align-items: center; gap: 12px; }
 .is-title .line-badge { font-family: -apple-system, BlinkMacSystemFont, sans-serif; font-size: 18px; }
-.is-close { border: 0; background: var(--panel-2); color: var(--text); font: inherit; font-weight: 600; font-size: 16px; padding: 10px 18px; border-radius: 14px; }
 .is-sub { color: var(--muted); font-size: 15px; margin: 6px 0 16px; }
 .tt-last { display: flex; gap: 14px; align-items: center; background: var(--rust-soft); color: var(--text); border-radius: 18px; padding: 14px 16px; margin-bottom: 16px; }
 .tt-last svg.i { width: 28px; height: 28px; color: var(--rust-light); flex: none; }
