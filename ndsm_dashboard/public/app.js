@@ -1341,15 +1341,15 @@
     dragging = true;
     try { el.setPointerCapture(e.pointerId); } catch { /* keep sliding without capture */ }
     el.classList.add('active');
-    slide = { el, start: Number(el.dataset.v), v: slideVal(el, e.clientX), sentAt: 0, moved: false, x0: e.clientX, y0: e.clientY };
-    showVol(el, slide.v);
+    // nothing moves yet: a tap sets the volume when the finger lifts, a drag once it travels, a hold opens the inputs
+    slide = { el, start: Number(el.dataset.v), v: Number(el.dataset.v), tapV: slideVal(el, e.clientX), sentAt: 0, moved: false, x0: e.clientX, y0: e.clientY };
     // held still for half a second: leave the volume as it was and open the inputs instead
     const p = musicData.find((x) => x.entity === el.dataset.e);
     if (p && p.sources && p.sources.length > 1) slide.hold = setTimeout(() => { if (slide && slide.el === el) { endSlide(true); openInputs(el.dataset.e); } }, 500);
   });
   $('music').addEventListener('pointermove', (e) => {
     if (!slide) return;
-    if (slide.hold && Math.hypot(e.clientX - slide.x0, e.clientY - slide.y0) < 8) return; // still deciding: hold or slide
+    if (!slide.moved && Math.hypot(e.clientX - slide.x0, e.clientY - slide.y0) < 8) return; // still deciding: tap, hold or slide
     clearTimeout(slide.hold); slide.hold = null;
     slide.v = slideVal(slide.el, e.clientX); slide.moved = true;
     showVol(slide.el, slide.v);
@@ -1358,6 +1358,7 @@
   const endSlide = (cancel) => {
     if (!slide) return;
     clearTimeout(slide.hold);
+    if (!cancel && !slide.moved) { slide.v = slide.tapV; showVol(slide.el, slide.v); } // a tap: jump to where it landed
     const { el, v, start } = slide; slide = null; dragging = false;
     el.classList.remove('active');
     if (cancel) return showVol(el, start); // finger went to scroll the page instead
