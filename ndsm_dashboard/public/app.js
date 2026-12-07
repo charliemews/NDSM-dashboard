@@ -731,7 +731,7 @@
   // ------------------------------------------------------------ alerts (washer; ferry disruption on the screensaver only,
   // since on the dashboard the message already shows in the ferries tile)
   function alertsHTML(withFerry) {
-    const out = homeAlerts.map((n) => `<div class="alert">${icon('circle-check')} ${esc(n)} is finished</div>`);
+    const out = homeAlerts.map((n) => `<div class="alert done">${icon('circle-check')} ${esc(n)} is finished</div>`);
     // a running washer on the screensaver: "Washer · 42 min left · ready 18:20" (whole minutes: it redraws every 15 s)
     if (withFerry) for (const r of homeRunning) {
       const mins = r.end ? Math.max(0, Math.ceil((r.end - Date.now()) / 60e3)) : null;
@@ -1124,7 +1124,9 @@
   addEventListener('pagehide', () => sessionStorage.setItem('lastTouch', String(lastTouch)));
   let saverMode = null; // null | 'on'
   function showSaver() {
-    closeShare();
+    // waking up should land on the main screen, not on whatever window was left open
+    closeShare(); closeInfo(); closeSheet(); closeBrowse();
+    if (washPick) { washPick = null; loadHome(); }
     saverMode = 'on';
     $('saver').hidden = false;
     renderSaver();
@@ -1142,14 +1144,18 @@
     const now = new Date();
     $('s-clock').textContent = fmtTime(now);
     $('s-date').textContent = now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: TZ });
+    // three quiet columns under the clock: weather, ferry, now playing. Each has a small label,
+    // one big line and small lines under it, and is left out when it has nothing to say.
     if (weatherData) {
-      const c = weatherData.current, x = wmo(c.weather_code, c.is_day);
-      $('s-info').innerHTML = `${x.icon} ${Math.round(c.temperature_2m)}°` +
-        (rainSummary && !rainSoon() ? ` · <span class="${rainSummary.wet ? 'rain' : ''}">${esc(rainSummary.text)}</span>` : '');
+      const c = weatherData.current, x = wmo(c.weather_code, c.is_day), t = weatherData.today || {};
+      const sub = [];
+      if (t.max != null && t.min != null) sub.push(`<div class="s-sub">${Math.round(t.min)}–${Math.round(t.max)}° today</div>`);
+      // the rain warning has its own line above when it's close; otherwise the forecast goes here
+      if (rainSummary && !rainSoon()) sub.push(`<div class="s-sub${rainSummary.wet ? ' rain' : ''}">${esc(rainSummary.text)}</div>`);
       // in the last hour before sunset, when the light over the IJ is best
-      const sunset = weatherData.today && weatherData.today.sunset && new Date(weatherData.today.sunset);
-      const toSunset = sunset ? (sunset - now) / 60e3 : -1;
-      if (toSunset > 0 && toSunset <= 60) $('s-info').innerHTML += ` · <span class="s-sunset">${icon('sunset')} Sunset ${fmtTime(sunset)}</span>`;
+      const sunset = t.sunset && new Date(t.sunset), toSunset = sunset ? (sunset - now) / 60e3 : -1;
+      if (toSunset > 0 && toSunset <= 60) sub.push(`<div class="s-sub s-sunset">${icon('sunset')} Sunset ${fmtTime(sunset)}</div>`);
+      $('s-info').innerHTML = `<div class="s-label">Outside</div><div class="s-big">${x.icon}${Math.round(c.temperature_2m)}°</div>${sub.join('')}`;
     }
     if (ferryData) {
       const nowMs = Date.now(), seen = new Set(), items = [];
@@ -1157,9 +1163,9 @@
         const mins = Math.round((new Date(d.expected) - nowMs) / 60e3);
         if (d.cancelled || mins < 0 || seen.has(d.line)) continue;
         seen.add(d.line);
-        items.push(`<span><span class="line-badge ${esc(d.line)}">${esc(d.line)}</span>${mins <= 0 ? 'now' : mins + ' min'}</span>`);
+        items.push(`<div class="s-fl"><span class="s-line ${esc(d.line)}">${esc(d.line)}</span><span class="s-min">${mins <= 0 ? 'now' : mins + ' min'}</span><span class="s-at">${fmtTime(d.expected)}</span></div>`);
       }
-      $('s-ferries').innerHTML = items.join('');
+      $('s-ferries').innerHTML = items.length ? `<div class="s-label">Ferry</div>${items.join('')}` : '';
     }
     $('s-alerts').innerHTML = alertsHTML(true);
     renderSaverMusic();
@@ -1176,16 +1182,16 @@
       members.forEach((m) => seen.add(m.entity));
       const art = members.map((m) => m.art).find(Boolean);
       lines.push(`<div class="s-np">${art ? `<img src="${esc(art)}" alt="" onerror="this.remove()">` : ''}<div class="s-np-txt">` +
-        `<div class="s-np-title">${esc(p.title)}${p.artist ? ` <span>· ${esc(p.artist)}</span>` : ''}</div>` +
+        `<div class="s-np-title">${esc(p.title)}</div>${p.artist ? `<div class="s-np-artist">${esc(p.artist)}</div>` : ''}` +
         `<div class="s-np-where">${icon('music')} ${esc(members.map((m) => m.name).join(' + '))}</div></div></div>`);
     }
-    const box = $('s-music'), html = lines.join('');
+    const box = $('s-music'), html = lines.length ? `<div class="s-label">Playing</div>${lines.join('')}` : '';
     if (box.innerHTML !== html) box.innerHTML = html; // don't reload the cover every 15 seconds
   }
   // nudge the content around a little every minute so nothing sits in one place all night
   setInterval(() => {
     if (!saverMode) return;
-    const dx = Math.round((Math.random() - 0.5) * 240), dy = Math.round((Math.random() - 0.5) * 180);
+    const dx = Math.round((Math.random() - 0.5) * 120), dy = Math.round((Math.random() - 0.5) * 80);
     $('saver-inner').style.transform = `translate(${dx}px, ${dy}px)`;
   }, 60e3);
   ['pointerdown', 'touchstart', 'keydown'].forEach((ev) => document.addEventListener(ev, () => { if (!saverMode) lastTouch = Date.now(); }, { passive: true }));
