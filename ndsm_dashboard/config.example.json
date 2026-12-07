@@ -59,8 +59,17 @@
       "name": "Bedroom switch",
       "room": "Bedroom",
       "buttons": [
-        { "button": "On", "press": "Lights on", "double": "Lights on at 100%", "hold": "Night light" },
-        { "button": "Hue", "press": "Lights off", "hold": "Goodnight: lights off, blind closed" }
+        {
+          "button": "On",
+          "press": "Lights on",
+          "double": "Lights on at 100%",
+          "hold": "Night light"
+        },
+        {
+          "button": "Hue",
+          "press": "Lights off",
+          "hold": "Goodnight: lights off, blind closed"
+        }
       ]
     }
   ],
@@ -176,5 +185,35 @@
     "Bedroom",
     "Bathroom",
     "Whole home"
-  ]
+  ],
+  "scenes": {
+    "Living room": [
+      {
+        "name": "Evening",
+        "icon": "sunset",
+        "lights": [
+          {
+            "entities": [
+              "light.living_room",
+              "light.floor_lamp"
+            ],
+            "brightness_pct": 40
+          }
+        ]
+      },
+      {
+        "name": "Bright",
+        "icon": "sun",
+        "lights": [
+          {
+            "entities": [
+              "light.living_room",
+              "light.floor_lamp"
+            ],
+            "brightness_pct": 100
+          }
+        ]
+      }
+    ]
+  }
 }
