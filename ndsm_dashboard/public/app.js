@@ -611,11 +611,11 @@
     act(e.target.dataset.e, 'volume', Number(e.target.value) / 100);
   });
 
-  // ------------------------------------------------------------ screensaver: idle, night and movie mode
+  // ------------------------------------------------------------ screensaver: comes on when idle, darker at night
   // iPadOS doesn't let a web page change the backlight, so the screensaver dims by going
   // near-black. For a truly dark screen at night, see the Shortcuts tip in the README.
   let lastTouch = Date.now();
-  let saverMode = null; // null | 'ambient' | 'night' | 'movie'
+  let saverMode = null; // null | 'ambient' | 'night'
   const minutesOf = (hhmm) => { const [h, m] = String(hhmm).split(':').map(Number); return h * 60 + (m || 0); };
   function isNight() {
     const sc = cfg.screensaver || {};
@@ -635,12 +635,11 @@
   function checkIdle() {
     const sc = cfg.screensaver || {};
     const night = isNight();
-    if (saverMode === 'ambient' || saverMode === 'night') {
+    if (saverMode) {
       const m = night ? 'night' : 'ambient';
       if (m !== saverMode) showSaver(m);
       return;
     }
-    if (saverMode) return; // movie mode stays until tapped
     const limit = night ? (sc.nightIdleMinutes ?? 1) : (sc.idleMinutes ?? 10);
     if (limit > 0 && Date.now() - lastTouch >= limit * 60e3) showSaver(night ? 'night' : 'ambient');
   }
@@ -669,12 +668,11 @@
   // nudge the content around a little every minute so nothing sits in one place all night
   setInterval(() => {
     if (!saverMode) return;
-    const dx = Math.round((Math.random() - 0.5) * 80), dy = Math.round((Math.random() - 0.5) * 60);
+    const dx = Math.round((Math.random() - 0.5) * 240), dy = Math.round((Math.random() - 0.5) * 180);
     $('saver-inner').style.transform = `translate(${dx}px, ${dy}px)`;
   }, 60e3);
   ['pointerdown', 'touchstart', 'keydown'].forEach((ev) => document.addEventListener(ev, () => { if (!saverMode) lastTouch = Date.now(); }, { passive: true }));
   $('saver').addEventListener('pointerup', (e) => { e.preventDefault(); e.stopPropagation(); setTimeout(hideSaver, 50); });
-  $('dim-btn').addEventListener('click', () => showSaver('movie'));
 
   // ------------------------------------------------------------ sharing: Wi-Fi and link QR codes
   let shareTimer = null;
@@ -707,7 +705,6 @@
   });
 
   // ------------------------------------------------------------ start
-  $('dim-btn').innerHTML = icon('moon');
   $('share-btn').innerHTML = icon('qr-code');
   function loadAll() { loadWeather(); loadFerries(); loadHome(); }
   (async () => {

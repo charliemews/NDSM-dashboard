@@ -44,15 +44,6 @@
     </div>
 
     <div class="right-col">
-    <header>
-      <div id="alerts" class="alerts"></div>
-      <div class="head-right">
-        <div id="status" class="status muted"></div>
-        <button id="share-btn" class="icon-btn" aria-label="Wi-Fi QR code" hidden></button>
-        <button id="dim-btn" class="icon-btn" aria-label="Dim screen"></button>
-      </div>
-    </header>
-
     <div class="right-panels">
     <section class="panel" id="music-panel">
       <h2>Music</h2>
@@ -64,10 +55,19 @@
       <div id="tiles" class="tiles"></div>
     </section>
     </div>
+
+    <!-- bottom bar under music and home: alerts, data status, Wi-Fi QR button (bottom right) -->
+    <footer class="bar">
+      <div id="alerts" class="alerts"></div>
+      <div class="bar-right">
+        <div id="status" class="status muted"></div>
+        <button id="share-btn" class="icon-btn" aria-label="Wi-Fi QR code" hidden></button>
+      </div>
+    </footer>
     </div>
   </main>
 
-  <!-- screensaver: idle, night and movie mode. Tap anywhere to wake. -->
+  <!-- screensaver: comes on after a few idle minutes, darker at night. Tap anywhere to wake. -->
   <div id="saver" hidden>
     <div class="saver-inner" id="saver-inner">
       <div class="s-clock" id="s-clock"></div>

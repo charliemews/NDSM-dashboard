@@ -30,7 +30,6 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 body { display: flex; flex-direction: column;
   padding: max(16px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left)); gap: 14px; }
 
-header { display: flex; justify-content: space-between; align-items: flex-end; }
 .clock { font-size: 56px; font-weight: 600; letter-spacing: -1px; line-height: 1; font-variant-numeric: tabular-nums; }
 .status { text-align: right; font-size: 13px; }
 .status .err { color: var(--red); }
@@ -38,14 +37,14 @@ header { display: flex; justify-content: space-between; align-items: flex-end; }
 .small { font-size: 13px; font-weight: 400; }
 
 /* left column runs full height: clock, weather, ferries as three tiles.
-   the header (alerts + buttons) sits above music and home only. */
+   the bar (alerts, status, Wi-Fi QR) sits under music and home. */
 main { flex: 1; min-height: 0; display: grid; grid-template-columns: 0.95fr 2.4fr; gap: 14px; }
 .info-col { display: flex; flex-direction: column; gap: 14px; min-height: 0; }
 .info-col .panel { flex: 0 1 auto; }
 #ferry-panel { flex: 1 1 auto; }
 .right-col { display: flex; flex-direction: column; gap: 14px; min-height: 0; min-width: 0; }
 .right-panels { flex: 1; min-height: 0; display: grid; grid-template-columns: 0.9fr 1.5fr; gap: 14px; }
-header { align-items: center; min-height: 52px; }
+.bar { display: flex; justify-content: space-between; align-items: center; gap: 14px; min-height: 52px; }
 .alerts { justify-content: flex-start; }
 
 /* clock tile */
@@ -137,8 +136,8 @@ h3 { margin: 18px 0 8px; font-size: 14px; color: var(--muted); font-weight: 600;
 .alerts { flex: 1; display: flex; justify-content: center; gap: 10px; }
 .alert { background: var(--emerald-soft); color: var(--emerald); font-weight: 600; font-size: 18px; padding: 10px 18px; border-radius: 14px; }
 
-/* header controls */
-.head-right { display: flex; align-items: center; gap: 14px; }
+/* bottom bar controls */
+.bar-right { display: flex; align-items: center; gap: 14px; }
 .icon-btn { width: 52px; height: 52px; border-radius: 50%; border: 0; background: var(--panel); color: var(--text); font-size: 24px; }
 .icon-btn:active { background: var(--panel-2); }
 .alert.warn { background: var(--ochre-soft); color: var(--ochre); }
@@ -168,24 +167,28 @@ h3 { margin: 18px 0 8px; font-size: 14px; color: var(--muted); font-weight: 600;
 .vol input { flex: 1; accent-color: var(--emerald); height: 28px; }
 .player.compact .vol { margin-top: 0; }
 
-/* screensaver */
-#saver { position: fixed; inset: 0; background: #000; z-index: 100; display: flex; align-items: center; justify-content: center; }
+/* screensaver: built to stay dark. Pure black, no filled shapes, dim warm text,
+   and the content drifts every minute so nothing sits on the same pixels for hours. */
+#saver { position: fixed; inset: 0; background: #000; z-index: 100; display: flex; align-items: center; justify-content: center; cursor: none; }
 #saver[hidden] { display: none; }
-.saver-inner { text-align: center; transition: transform 2s, opacity 1s; }
-.s-clock { font-size: 180px; font-weight: 200; letter-spacing: -4px; line-height: 1; font-variant-numeric: tabular-nums; }
-.s-date { font-size: 24px; color: var(--muted); margin-top: 4px; }
-.s-info { font-size: 30px; margin-top: 36px; }
-.s-info .rain { color: var(--blue); }
-.s-ferries { display: flex; gap: 34px; justify-content: center; margin-top: 24px; font-size: 26px; }
-.s-ferries .line-badge { font-size: 20px; margin-right: 8px; }
-.s-alerts { margin-top: 28px; display: flex; flex-direction: column; gap: 10px; align-items: center; }
-.s-alerts .alert { font-size: 22px; }
-#saver.ambient .saver-inner { opacity: .9; }
-#saver.night .saver-inner { opacity: .4; }
-#saver.night .s-clock, #saver.movie .s-clock { color: #c9b9a4; }
-#saver.movie .saver-inner { opacity: .16; }
-#saver.movie .s-info, #saver.movie .s-alerts { display: none; }
-#saver.movie .s-clock { font-size: 120px; }
+.saver-inner { text-align: center; color: #d8cfc1; transition: transform 4s ease-in-out, opacity 1.5s; animation: saver-in 1.5s ease-out; }
+@keyframes saver-in { from { opacity: 0; } }
+.s-clock { font-size: 200px; font-weight: 300; letter-spacing: -4px; line-height: 1; font-variant-numeric: tabular-nums; }
+.s-date { font-size: 26px; color: #8a8378; margin-top: 6px; }
+.s-info { font-size: 28px; margin-top: 40px; color: #b3ab9f; }
+.s-info .rain { color: #7f9cab; }
+.s-ferries { display: flex; gap: 40px; justify-content: center; margin-top: 22px; font-size: 26px; color: #b3ab9f; }
+/* line names as coloured text, not filled badges */
+.s-ferries .line-badge { background: none !important; padding: 0; font-size: 22px; margin-right: 10px; color: #b97a5c; }
+.s-ferries .line-badge.F4 { color: #4f9a77; }
+.s-alerts { margin-top: 28px; display: flex; flex-direction: column; gap: 8px; align-items: center; }
+.s-alerts .alert { background: none; padding: 0; font-size: 22px; color: #6fa88c; }
+.s-alerts .alert.warn { color: #c09a5e; }
+#saver.ambient .saver-inner { opacity: .8; }
+/* night: only the essentials, very dim */
+#saver.night .saver-inner { opacity: .32; }
+#saver.night .s-clock { font-size: 160px; font-weight: 200; }
+#saver.night .s-date { display: none; }
 
 /* speaker inputs */
 .sources { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
@@ -274,7 +277,7 @@ h3 { margin: 18px 0 8px; font-size: 14px; color: var(--muted); font-weight: 600;
 .clock, h2, .w-temp, .s-clock, .climate .target, .share-card .t { font-family: var(--serif); }
 .clock { font-weight: 500; letter-spacing: 0; }
 h2 { font-weight: 600; letter-spacing: .01em; }
-.s-clock { font-weight: 400; letter-spacing: -2px; }
+.s-clock { font-weight: 300; letter-spacing: -2px; }
 .panel { border: 1px solid var(--edge); border-radius: 24px; }
 .tile, .player, .line-card, .hour { border: 1px solid var(--edge); }
 .room-h { color: var(--emerald); opacity: .85; }
@@ -317,7 +320,7 @@ svg.i { width: 1em; height: 1em; display: block; flex: 0 0 auto; }
 .start svg.i { width: 15px; height: 15px; color: var(--rust-light); fill: currentColor; }
 .start.ghost { background: none; box-shadow: inset 0 0 0 1.5px var(--edge), inset 0 0 0 1.5px var(--panel-2); color: var(--muted); }
 .s-info { display: flex; align-items: center; justify-content: center; gap: 10px; }
-.s-info svg.i { width: 32px; height: 32px; color: var(--emerald); }
+.s-info svg.i { width: 30px; height: 30px; color: #6fa88c; stroke-width: 1.4; }
 .s-alerts .alert svg.i { width: 24px; height: 24px; }
 h2 .small, h2 .badge { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif; }
 .room-h { margin-top: 4px; }
@@ -420,8 +423,8 @@ button.start { border: 0; font-family: inherit; cursor: pointer; }
   #ferry-panel .f-alert { font-size: 15px; padding: 8px 12px; margin-bottom: 10px; }
   #ferry-panel .f-alert .src { font-size: 13px; }
 
-  /* header */
-  .icon-btn { width: 60px; height: 60px; }
+  /* bottom bar */
+  .icon-btn { width: 56px; height: 56px; }
   .icon-btn svg.i { width: 28px; height: 28px; }
   .status { font-size: 15px; }
   .alert { font-size: 20px; padding: 12px 20px; }

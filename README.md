@@ -17,9 +17,7 @@ A full-screen dashboard for a wall-mounted iPad, laid out for the **iPad Pro 12.
   - **Browse:** search Music Assistant (artists, albums, playlists, songs) or pick something you played before, choose the speakers, and it plays.
   - **Start buttons:** each one groups the speakers and starts a playlist through Music Assistant.
 - **Right, home controls**, grouped by room with Living room first. This column also has the washing machine status, which shows a green banner when the wash is done.
-- **Top right buttons:**
-  - A **QR code** guests scan to join the Wi-Fi.
-  - **🌙 movie mode**, which dims the screen straight away.
+- **Bottom bar** under music and home: alerts (like the washing machine being done), any data errors, and in the bottom-right corner a **QR code** button guests scan to join the Wi-Fi.
 - **Screensaver:** a calm clock screen after a few idle minutes, much dimmer at night.
 
 It runs as a Home Assistant add-on on the Raspberry Pi, next to Home Assistant. Ferries and weather need no API keys.
@@ -109,7 +107,7 @@ The older approach, a ▶ button that runs an iPad Shortcut (`musicShortcuts`), 
 
 ## 6. Check it works
 
-- [ ] **Top right:** no red "mock data" or error lines.
+- [ ] **Bottom right:** no red "mock data" or error lines.
 - [ ] **Home badge:** it says **Home Assistant**, not "demo".
 - [ ] **Ferries:** real departures from NDSM, with no "Ferries:" error at the top right.
 - [ ] **Rain chart:** "Buienradar" at its bottom right. "Open-Meteo" there means Buienradar didn't answer and the fallback is in use.
@@ -194,12 +192,12 @@ The `icon` of a tile, speaker or music button is the name of a line icon:
 - **KEF inputs:** the KEF card has its input buttons. On a physical input like the record player, the card shows the input instead of track info.
 - **Starting music:** the ▶ buttons go through Music Assistant, which plays Apple Music to the speakers over AirPlay. Music Assistant's Apple Music support is marked beta. If it acts up, use **Open Apple Music**, Siri or your phone. When music is AirPlayed from a phone, a HomePod sometimes reports less track info.
 
-**Screensaver and movie mode.**
+**Screensaver.**
 - **Daytime:** after `idleMinutes` without a touch, the screen shows a large clock, temperature, rain, the next boats and any alerts.
-- **Night:** much dimmer.
-- **🌙 button:** movie mode, a very faint clock and the next boats.
+- **Night:** much dimmer, without the date.
+- **Built to stay dark:** pure black, dim warm text, no filled shapes (ferry lines and alerts are coloured text only), and it fades in.
 - **Waking it:** tap anywhere.
-- **Content position:** it shifts slightly every minute so nothing stays in one spot all night.
+- **Content position:** it drifts slowly to a new spot every minute so nothing sits on the same pixels all night.
 
 **Wi-Fi QR code.**
 - **Opening it:** the QR button shows the code full screen, with the network name and password as text for laptops.
