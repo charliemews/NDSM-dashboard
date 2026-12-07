@@ -795,11 +795,10 @@ html.modal-open, html.modal-open body { position: fixed; inset: 0; width: 100%; 
 .s-np-where { display: flex; align-items: center; gap: 6px; font-size: 15px; color: #59544c; margin-top: 8px; }
 .s-np-where svg.i { width: 15px; height: 15px; color: #b97a5c; flex: none; }
 
-/* screensaver: everything centred */
+/* screensaver: the clock and notifications centred */
 .saver-inner { text-align: center; }
 .s-clock { margin-left: 0; }
 /* as many columns as have something to say, so two columns still sit in the middle */
 .s-row { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
-.s-big, .s-sunset, .s-fl { justify-content: center; }
-.s-np { flex-direction: column; align-items: center; gap: 12px; text-align: center; }
-.s-np-where { justify-content: center; }
+/* the three columns underneath read left-aligned */
+.s-row { text-align: left; }
