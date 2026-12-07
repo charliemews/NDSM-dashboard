@@ -74,7 +74,7 @@
       $('w-desc').textContent = `${now.text}, feels ${Math.round(c.apparent_temperature)}°`;
       $('w-details').innerHTML =
         `Wind <b>${compass(c.wind_direction_10m)} ${beaufort(c.wind_speed_10m)}</b> · gusts <b>${Math.round(c.wind_gusts_10m)}</b> km/h · <b>${Math.round(w.today.min)}°/${Math.round(w.today.max)}°</b><br>` +
-        `Sun <b>${fmtTime(w.today.sunrise)}–${fmtTime(w.today.sunset)}</b>`;
+        `<span class="sun"><span class="sun-t">${icon('sunrise')}<b>${fmtTime(w.today.sunrise)}</b></span><span class="sun-t">${icon('sunset')}<b>${fmtTime(w.today.sunset)}</b></span></span>`;
       weatherData = w;
       renderRain(w.rain);
       $('hourly').innerHTML = w.hourly.slice(1, 7).map((h) => {
