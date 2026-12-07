@@ -292,6 +292,7 @@
   const dismissed = JSON.parse(localStorage.getItem('dismissed') || '{}');
   // Which finish this is: "end" while the status says so, else the time of the appliance's "complete"
   // event (the LG washer only shows "end" for a moment before powering off). Null when not finished.
+  let washPick = null; // appliance whose "Ready by" times are open
   function finishKey(t) {
     if ((t.doneStates || ['end']).includes(t.state)) return 'end';
     const idle = (t.idleStates || ['power_off', 'off']).includes(t.state);
@@ -307,14 +308,32 @@
     const pretty = (s) => String(s).replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
     let label, cls = '';
     const when = key && key !== 'end' ? ' at ' + fmtTime(Date.parse(key)) : '';
+    const c = t.controls, e = esc(t.entity);
+    // washer controls: only what LG will accept right now (it needs Remote Start pressed on the machine)
+    let ctlHTML = '', pickHTML = '', hint = '';
+    if (c) {
+      const btn = (label, attrs, main) => `<button class="wash-btn${main ? ' main' : ''}" ${attrs} data-e="${e}">${label}</button>`;
+      if (t.state === 'reserved') ctlHTML = btn('Cancel', 'data-wash="stop"');
+      else if (t.state === 'pause') ctlHTML = c.remoteStart ? btn(icon('play') + ' Resume', 'data-wash="start"', true) : '';
+      else if (!idle && !done) ctlHTML = c.remoteStart ? btn(icon('pause') + ' Pause', 'data-wash="stop"') : '';
+      else if (c.remoteStart) ctlHTML = btn(icon('play') + ' Start', 'data-wash="start"', true) + btn('Ready by…', 'data-wash-pick');
+      else if (t.state !== 'power_off' && t.state !== 'off' && t.state !== 'unavailable') hint = 'Press Remote Start on the machine to start it from here';
+      if (c.remoteStart && washPick === t.entity && (idle || done)) {
+        const max = (c.delay && c.delay.max) || 19;
+        const hours = [3, 4, 5, 6, 7, 8, 9, 10, 12, 14].filter((h) => h <= max);
+        pickHTML = `<div class="wash-pick">${hours.map((h) => `<button class="wash-h" data-wash-h="${h}" data-e="${e}">${fmtTime(Date.now() + h * 3600e3)}<small>in ${h} h</small></button>`).join('')}</div>`;
+      }
+    }
     if (done) { label = dismissed[t.entity] ? `Finished${when}` : `Finished${when} · tap to clear`; cls = dismissed[t.entity] ? '' : ' done'; }
-    else if (idle) label = 'Off';
+    else if (t.state === 'reserved') label = 'Starts later' + (c && c.readyAt ? ` · ready ${fmtTime(Date.parse(c.readyAt))}` : '');
+    else if (idle) label = hint || 'Off';
     else {
       cls = ' on';
       label = pretty(t.state) + (left != null ? ` · ${left} min left · ready ${fmtTime(Date.now() + left * 60e3)}` : '');
     }
-    return { html: `<button class="tile wide-row${cls}" ${base}><div class="ic">${itemIcon(t)}</div>
-      <div><div class="nm">${esc(t.name)}</div><div class="st">${esc(label)}</div></div></button>`,
+    const tag = ctlHTML ? 'div' : 'button'; // controls are buttons, so the tile itself can't be one
+    return { html: `<${tag} class="tile wide-row${cls}${ctlHTML ? ' has-ctl' : ''}" ${base}${tag === 'div' ? ' role="button"' : ''}><div class="ic">${itemIcon(t)}</div>
+      <div><div class="nm">${esc(t.name)}</div><div class="st">${esc(label)}</div></div>${ctlHTML ? `<div class="wash-ctl">${ctlHTML}</div>` : ''}${pickHTML}</${tag}>`,
       alert: done && !dismissed[t.entity] ? t.name : null };
   }
 
@@ -564,6 +583,13 @@
       return act(entity, 'set_temperature', target, tile);
     }
     if (kind === 'appliance') {
+      if (ev.target.closest('[data-wash-pick]')) { washPick = washPick === entity ? null : entity; return renderHome(lastHome); }
+      const w = ev.target.closest('[data-wash], [data-wash-h]');
+      if (w) {
+        washPick = null;
+        const hours = Number(w.dataset.washH || 0);
+        return act(entity, 'appliance', { op: w.dataset.wash || 'start', hours }, w);
+      }
       if (finishKey(t)) { dismissed[entity] = finishKey(t); localStorage.setItem('dismissed', JSON.stringify(dismissed)); return loadHome(); }
       return;
     }
