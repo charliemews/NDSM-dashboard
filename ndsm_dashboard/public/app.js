@@ -641,7 +641,8 @@
     homeAlerts = alerts; homeRunning = running;
     const offNow = new Set();
     for (const x of [...(h.tiles || []), ...(h.music || [])]) {
-      if (x.state !== 'unavailable') continue;
+      // "notifyOffline": false (e.g. a projector that's switched off at the wall): the tile still says so, no notification
+      if (x.state !== 'unavailable' || x.notifyOffline === false) continue;
       offNow.add(x.entity);
       // "Bulb in Anh's office": tile names are short, so say which room
       offlineSince[x.entity] = offlineSince[x.entity] || { at: Date.now(), name: x.room && x.room !== 'Other' ? `${x.name} in ${x.room}` : x.name };
