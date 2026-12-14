@@ -924,6 +924,9 @@ html.modal-open, html.modal-open body { position: fixed; inset: 0; width: 100%; 
    Under 700px wide: one panel at a time, chosen from a tab bar at the bottom (body[data-tab]).
    The page scrolls normally; overlays (search, sheets, QR) stay full screen. */
 .tabbar { display: none; }
+.seg { display: none; gap: 4px; padding: 4px; margin: -2px 0 12px; border-radius: 12px; background: var(--panel-2); }
+.seg button { flex: 1; border: 0; border-radius: 9px; padding: 8px 0; background: none; color: var(--muted); font: 600 14px/1.2 inherit; font-family: inherit; }
+.seg button.active { background: var(--panel); color: var(--text); box-shadow: 0 1px 4px rgba(0, 0, 0, .3); }
 @media (max-width: 699px) {
   html, body { height: auto; min-height: 100%; overflow: visible; }
   body { display: block; padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
@@ -938,9 +941,8 @@ html.modal-open, html.modal-open body { position: fixed; inset: 0; width: 100%; 
   body:not([data-tab="now"]) .info-col,
   body:not([data-tab="music"]) #music-panel,
   body:not([data-tab="home"]) #home-panel { display: none; }
-  #clock-panel { padding: 14px 18px; }
-  #clock-panel .clock { font-size: 64px; }
-  #clock-panel .date { font-size: 18px; }
+  #clock-panel { display: none; } /* the phone shows the time already */
+  #ferry-dir.seg { display: flex; }
 
   /* sheets: full width, and the 7-day forecast and timetable fit a phone */
   .is-card { width: calc(100vw - 20px); padding: 18px 16px 18px; border-radius: 24px; }

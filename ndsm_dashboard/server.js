@@ -90,10 +90,21 @@ function ferryTimingPoints() {
   return (pinned && pinned.length ? pinned : NDSM_TIMING_POINTS).map(String);
 }
 
-async function ferries() {
-  if (MOCK) return mockFerries();
-  return cached('ferries', 25e3, async () => {
-    const tpcs = ferryTimingPoints();
+// Boats home: the piers the NDSM ferries leave from (Centraal Station 30009903, F4; Pontsteiger
+// 30009900, F7). Only departures heading to NDSM are kept, as Pontsteiger also has F6 to Distelweg.
+// config.ferry.homeTimingPointCodes overrides them.
+const HOME_TIMING_POINTS = ['30009903', '30009900'];
+function homeTimingPoints() {
+  const pinned = config.ferry?.homeTimingPointCodes;
+  return (pinned && pinned.length ? pinned : HOME_TIMING_POINTS).map(String);
+}
+
+// dir 'home': boats to NDSM from the other side; anything else: boats leaving NDSM
+async function ferries(dir) {
+  const home = dir === 'home';
+  if (MOCK) return mockFerries(home);
+  return cached(home ? 'ferries-home' : 'ferries', 25e3, async () => {
+    const tpcs = home ? homeTimingPoints() : ferryTimingPoints();
     const data = await getJSON(`${OV}/tpc/${tpcs.join(',')}`);
     if (!Object.values(data).some((tp) => tp && tp.Stop)) {
       throw new Error(`OVapi has no stop for timing point ${tpcs.join(', ')}; check ferry.timingPointCodes`);
@@ -112,6 +123,7 @@ async function ferries() {
       for (const p of Object.values(tp.Passes || {})) {
         if (p.TransportType && p.TransportType !== 'BOAT') continue;
         if (p.JourneyStopType === 'LAST') continue; // arriving here, not departing
+        if (home && !/ndsm/i.test(p.DestinationName50 || '')) continue;
         const expected = amsterdamToISO(p.ExpectedDepartureTime || p.ExpectedArrivalTime);
         const planned = amsterdamToISO(p.TargetDepartureTime || p.TargetArrivalTime);
         if (!expected || new Date(expected).getTime() < now - 60e3) continue;
@@ -121,6 +133,7 @@ async function ferries() {
         deps.push({
           line: p.LinePublicNumber || p.LinePlanningNumber,
           destination: p.DestinationName50,
+          ...(home ? { from: tp.Stop.TimingPointName } : {}),
           expected, planned,
           status: p.TripStopStatus, // PLANNED, DRIVING, ARRIVED, PASSED, CANCEL...
           cancelled: p.TripStopStatus === 'CANCEL',
@@ -1013,7 +1026,7 @@ async function printerCamera(entity, res) {
 }
 
 // ---------------------------------------------------------------- mock data (MOCK=1)
-function mockFerries() {
+function mockFerries(home) {
   const now = Date.now();
   const deps = [];
   // until about half past midnight, like a real evening, so the timetable sheet has a last boat
@@ -1027,8 +1040,13 @@ function mockFerries() {
       deps.push({ line, destination, planned: planned.toISOString(), expected: new Date(planned.getTime() + delay * 60e3).toISOString(), status: m < 20 ? 'DRIVING' : 'PLANNED', realtime: m < 20, cancelled: false });
     }
   };
-  add('F7', 'Centraal Station', 4, 15);
-  add('F4', 'Pontsteiger', 9, 15);
+  if (home) {
+    add('F4', 'NDSM-Werf', 6, 30); deps.filter((d) => !d.from).forEach((d) => (d.from = 'Centraal Station'));
+    add('F7', 'NDSM-Werf', 11, 20); deps.filter((d) => !d.from).forEach((d) => (d.from = 'Pontsteiger'));
+  } else {
+    add('F7', 'Centraal Station', 4, 15);
+    add('F4', 'Pontsteiger', 9, 15);
+  }
   deps.sort((a, b) => a.expected.localeCompare(b.expected));
   return { updated: new Date().toISOString(), departures: deps, mock: true,
     alerts: process.env.MOCK_ALERT ? [{ level: 'warn', source: 'GVB', text: 'Due to strong winds F4 is not running. Take F7 to Centraal and bus 22.' }] : [] };
@@ -1125,7 +1143,7 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(200, { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'no-store' });
       return res.end(qrSvg(wifiText(item)));
     }
-    if (url.pathname === '/api/ferries') return send(res, 200, await ferries());
+    if (url.pathname === '/api/ferries') return send(res, 200, await ferries(url.searchParams.get('dir')));
     if (url.pathname === '/api/weather') return send(res, 200, await weather());
     if (url.pathname === '/api/art') return albumArt(url.searchParams.get('entity'), res);
     if (url.pathname === '/api/printer/camera') return printerCamera(url.searchParams.get('entity'), res);

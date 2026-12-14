@@ -111,7 +111,7 @@ The older approach, a ▶ button that runs an iPad Shortcut (`musicShortcuts`), 
 
 ## 5b. On your phone (optional)
 
-The same address works on a phone. Under 700 px wide the dashboard switches to a phone layout: one panel at a time, picked from a tab bar at the bottom (**Home** controls, **Music**, and **Now** for the clock, weather and ferries). There's no screensaver on a phone, and the data refreshes as soon as you open it.
+The same address works on a phone. Under 700 px wide the dashboard switches to a phone layout: one panel at a time, picked from a tab bar at the bottom (**Home** controls, **Music**, and **Now** for weather and ferries; the phone shows the time already, so there's no clock). On **Now**, switch the ferries between **From NDSM** and **To NDSM**: the boats home from Centraal Station (F4) and Pontsteiger (F7), with their timetables. There's no screensaver on a phone, and the data refreshes as soon as you open it.
 
 - [ ] In **Safari** on the iPhone, open `http://<pi-ip>:8080` → Share → **Add to Home Screen**. It opens full screen and remembers the last tab.
 
@@ -143,6 +143,7 @@ The same address works on a phone. Under 700 px wide the dashboard switches to a
 | `location` | `name`, `lat` and `lon` for weather and rain. Default: NDSM. |
 | `ferry.lines` | Order of the ferry lines on screen, e.g. `["F7", "F4"]`. |
 | `ferry.timingPointCodes` | OVapi stop code(s) of the ferry stop. Leave empty for the NDSM pier (`30009902`). |
+| `ferry.homeTimingPointCodes` | Stop codes for the boats home (phone, **To NDSM**). Leave empty for Centraal Station (`30009903`) and Pontsteiger (`30009900`); only boats heading to NDSM are shown. |
 | `screensaver.idleSeconds` | Screensaver after this many seconds without a touch. `0` turns it off. Default 30. (The old `idleMinutes` setting is ignored.) |
 | `music` | Speakers, in display order (main speaker first). Each has `entity`, `name` and `icon`. Use the **Music Assistant** entity, so the dashboard shows and controls what Music Assistant plays. For the KEF, add `"sourceEntity"` with the **KEF Connector** entity: the input picker (Wi-Fi, Aux/Record player…) uses that one. Add `"secondary": true` to show a speaker as a slim volume row unless it's playing. Music started from a phone (Apple Music over AirPlay, Spotify Connect) isn't Music Assistant's, so the dashboard also looks at the speaker's own entity: `sourceEntity` by default, or list others in `"nowPlayingFrom"` (e.g. a HomePod's **Apple TV** integration entity). When one of those is playing and Music Assistant isn't, the panel shows that song ("via Apple Music") and play/pause, skip and volume go to it. |
 | *(Browse)* | Uses the Music Assistant speakers in `music`. "Recently played" lists what you started from the dashboard (kept in `recent.json` next to `config.json`). "Favourites" shows what you've hearted in Music Assistant (playlists, albums, artists, radio, songs). Below them are your Music Assistant playlists. The speakers you pick are remembered on the iPad. |
