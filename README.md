@@ -262,3 +262,9 @@ docker build -t ndsm . && docker run -d --restart unless-stopped -p 8080:8080 -v
 - Rain for the next 2 hours: Buienradar's radar forecast (`gpsgadget.buienradar.nl`).
 - QR codes: drawn on the Pi with [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) (MIT licence), included in `ndsm_dashboard/vendor/`.
 - Icons: [Lucide](https://lucide.dev) (ISC licence), included in `ndsm_dashboard/public/icons.js`.
+
+---
+
+# Cardputer remote
+
+The `cardputer/` folder has firmware that turns an M5Stack Cardputer into a pocket Home Assistant remote: rooms from your HA Areas, toggle and dim from the keyboard. See [cardputer/README.md](cardputer/README.md).
