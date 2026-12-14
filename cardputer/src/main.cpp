@@ -467,6 +467,23 @@ static void drawHeader(const String& title) {
   canvas.drawString(right, W - 4, HEADER / 2);
 }
 
+static std::vector<String> nearby;  // filled when the configured Wi-Fi isn't found
+
+static void scanNearby() {
+  WiFi.disconnect();
+  int n = WiFi.scanNetworks();
+  nearby.clear();
+  for (int i = 0; i < n && nearby.size() < 5; i++) {
+    String ssid = WiFi.SSID(i);
+    if (!ssid.length()) continue;
+    bool dup = false;
+    for (const auto& s : nearby) dup |= s == ssid;
+    if (!dup) nearby.push_back(ssid);
+  }
+  WiFi.scanDelete();
+  WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
+}
+
 static const char* wifiText() {
   switch (WiFi.status()) {
     case WL_CONNECTED: return "Loading rooms...";
@@ -484,7 +501,17 @@ static void draw() {
     canvas.setFont(&fonts::efontJA_14);
     canvas.setTextDatum(middle_center);
     canvas.setTextColor(C_DIM);
-    canvas.drawString(wifiText(), W / 2, H / 2 + 8);
+    if (WiFi.status() == WL_NO_SSID_AVAIL && !nearby.empty()) {
+      // Show what the Cardputer can see, in quotes so stray spaces show up.
+      canvas.drawString(fit(wifiText(), W - 8), W / 2, HEADER + 12);
+      canvas.setTextDatum(middle_left);
+      canvas.drawString("2.4 GHz networks it can see:", 6, HEADER + 30);
+      canvas.setTextColor(C_FG);
+      for (size_t i = 0; i < nearby.size(); i++)
+        canvas.drawString(fit("\"" + nearby[i] + "\"", W - 12), 10, HEADER + 47 + i * 16);
+    } else {
+      canvas.drawString(wifiText(), W / 2, H / 2 + 8);
+    }
   } else {
     auto rows = currentRows(title);
     drawHeader(title);
@@ -704,8 +731,12 @@ void loop() {
   setStage(idle >= OFF_AFTER_S ? 2 : idle >= DIM_AFTER_S ? 1 : 0);
 
   if (WiFi.status() != WL_CONNECTED) {
-    static uint32_t lastTry = 0;
-    if (now - lastTry > 10000) {
+    static uint32_t lastTry = 0, lastScan = 0;
+    if (WiFi.status() == WL_NO_SSID_AVAIL && (!lastScan || now - lastScan > 30000)) {
+      lastScan = lastTry = now;
+      scanNearby();
+      redraw = true;
+    } else if (now - lastTry > 10000) {
       lastTry = now;
       WiFi.reconnect();
     }
