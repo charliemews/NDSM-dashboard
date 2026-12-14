@@ -928,10 +928,13 @@ html.modal-open, html.modal-open body { position: fixed; inset: 0; width: 100%; 
 .seg button { flex: 1; border: 0; border-radius: 9px; padding: 8px 0; background: none; color: var(--muted); font: 600 14px/1.2 inherit; font-family: inherit; }
 .seg button.active { background: var(--panel); color: var(--text); box-shadow: 0 1px 4px rgba(0, 0, 0, .3); }
 @media (max-width: 699px) {
-  html, body { height: auto; min-height: 100%; overflow: visible; }
-  body { display: block; padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
-    calc(84px + env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); }
-  main { display: block; overflow: visible; }
+  /* the page itself never scrolls (iOS home-screen apps let a fixed bar drift when it does):
+     main scrolls inside a full-height column and the tab bar is the column's last row */
+  html, body { height: 100%; overflow: hidden; }
+  body { display: flex; flex-direction: column; gap: 0;
+    padding: 0 max(12px, env(safe-area-inset-right)) 0 max(12px, env(safe-area-inset-left)); }
+  main { display: block; flex: 1 1 auto; min-height: 0; overflow-x: hidden; overflow-y: auto; -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain; padding: max(12px, env(safe-area-inset-top)) 0 14px; }
   .right-col, .right-panels { display: block; }
   .info-col .panel, .info-col #ferry-panel, .info-col #clock-panel { flex: none; }
   #home-panel .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -954,7 +957,8 @@ html.modal-open, html.modal-open body { position: fixed; inset: 0; width: 100%; 
   .wk-txt > span { font-size: 12px; }
   .wk-t { font-size: 16px; }
 
-  .tabbar { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 50;
+  .tabbar { display: flex; flex: none; position: relative; z-index: 50;
+    margin: 0 calc(-1 * max(12px, env(safe-area-inset-right))) 0 calc(-1 * max(12px, env(safe-area-inset-left)));
     padding: 6px max(10px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
     background: rgba(15, 21, 18, .92); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); border-top: 1px solid var(--edge); }
   .tabbar button { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 0;

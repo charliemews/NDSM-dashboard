@@ -1733,7 +1733,7 @@
     document.body.dataset.tab = tab;
     for (const b of document.querySelectorAll('#tabbar button')) b.classList.toggle('active', b.dataset.tab === tab);
     localStorage.setItem('phoneTab', tab);
-    scrollTo(0, 0);
+    document.querySelector('main').scrollTop = 0;
   }
   for (const b of document.querySelectorAll('#tabbar button')) {
     b.querySelector('.tb-ic').innerHTML = icon(b.querySelector('.tb-ic').dataset.icon);
