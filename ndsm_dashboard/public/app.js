@@ -81,12 +81,13 @@
       weatherData = w;
       renderRain(w.rain);
       // chance of rain for every hour; under 20% it's dimmed
-      const hours = w.hourly.slice(1, 7);
-      $('hourly').innerHTML = hours.map((h) => {
+      const hours = w.hourly.slice(1, 13);
+      $('hourly').innerHTML = hours.map((h, i) => {
         const x = wmo(h.code, h.isDay);
-        return `<div class="hour"><div class="muted">${fmtTime(h.time).slice(0, 2)}h</div><div class="ic">${x.icon}</div>
+        return `<div class="hour${i >= 6 ? ' more' : ''}"><div class="muted">${fmtTime(h.time).slice(0, 2)}h</div><div class="ic">${x.icon}</div>
           <div class="t">${Math.round(h.temp)}°</div><div class="p${h.pop >= 20 ? '' : ' low'}">${h.pop == null ? '–' : h.pop + '%'}</div></div>`;
       }).join('');
+      $('week').innerHTML = weekRowsHTML();
       setError('Weather', w.mock ? 'mock data' : null);
     } catch (e) { setError('Weather', e.message); }
   }
@@ -256,6 +257,10 @@
   });
 
   function weatherSheetHTML() {
+    return `<div class="is-head"><div class="is-title">Next 7 days</div></div>
+      <div class="wk">${weekRowsHTML()}</div>`;
+  }
+  function weekRowsHTML() {
     const days = weatherData.days || [];
     const lo = Math.min(...days.map((d) => d.min)), hi = Math.max(...days.map((d) => d.max)), span = Math.max(1, hi - lo);
     const rows = days.map((d, i) => {
@@ -271,10 +276,10 @@
         <div class="wk-t">${Math.round(d.max)}°</div>
       </div>`;
     }).join('');
-    return `<div class="is-head"><div class="is-title">Next 7 days</div></div>
-      <div class="wk">${rows || '<div class="empty">No forecast yet.</div>'}</div>`;
+    return rows || '<div class="empty">No forecast yet.</div>';
   }
-  $('weather-panel').addEventListener('click', () => { if (weatherData) { infoLine = null; openInfo(weatherSheetHTML()); } });
+  // on a phone the 7 days are already on the Now tab, under the ferries
+  $('weather-panel').addEventListener('click', () => { if (weatherData && !isPhone()) { infoLine = null; openInfo(weatherSheetHTML()); } });
 
   // ------------------------------------------------------------ smart home
   let homeBusy = false;
@@ -686,8 +691,8 @@
     if (!all.length) return `<div class="room-h">${esc(room)}</div>`;
     const lights = all.filter((t) => t.state !== 'unavailable');
     const anyOn = lights.some((t) => t.state === 'on');
-    const sceneBtn = scenes && scenes.length ? `<button class="room-all${scenes.some((x) => x.active) ? ' on' : ''}" data-scenes="${esc(room)}">${icon('sparkles')} Scenes</button>` : '';
-    return `<div class="room-h"><span>${esc(room)}</span><div class="room-btns">${sceneBtn}<button class="room-all${anyOn ? ' on' : ''}" data-room="${esc(room)}" data-on="${anyOn ? 0 : 1}"${lights.length ? '' : ' disabled'}>${icon('power')} ${anyOn ? 'All off' : 'All on'}</button></div></div>`;
+    const sceneBtn = scenes && scenes.length ? `<button class="room-all${scenes.some((x) => x.active) ? ' on' : ''}" data-scenes="${esc(room)}" aria-label="Scenes">${icon('sparkles')}<span>Scenes</span></button>` : '';
+    return `<div class="room-h"><span>${esc(room)}</span><div class="room-btns">${sceneBtn}<button class="room-all${anyOn ? ' on' : ''}" data-room="${esc(room)}" data-on="${anyOn ? 0 : 1}" aria-label="${anyOn ? 'All off' : 'All on'}"${lights.length ? '' : ' disabled'}>${icon('power')}<span>${anyOn ? 'All off' : 'All on'}</span></button></div></div>`;
   }
 
   async function act(entity, action, value, el) {
@@ -1727,6 +1732,15 @@
   // ------------------------------------------------------------ phone: one panel at a time, tabs at the bottom
   // The same page as the iPad; below 700px wide the CSS shows only the panel for body[data-tab].
   const phoneQuery = matchMedia('(max-width: 699px)');
+  // iOS home-screen apps can report a viewport shorter than the screen (a gap under the tab bar).
+  // Full screen there is the screen itself, so size the app to that.
+  function fitScreen() {
+    if (!navigator.standalone) return;
+    const portrait = matchMedia('(orientation: portrait)').matches;
+    const h = portrait ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height);
+    document.documentElement.style.setProperty('--app-h', h + 'px');
+  }
+  fitScreen(); addEventListener('resize', fitScreen); addEventListener('orientationchange', () => setTimeout(fitScreen, 300));
   function isPhone() { return phoneQuery.matches; }
   function setTab(tab) {
     if (!['home', 'music', 'now'].includes(tab)) tab = 'home';

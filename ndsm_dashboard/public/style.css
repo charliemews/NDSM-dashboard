@@ -924,13 +924,15 @@ html.modal-open, html.modal-open body { position: fixed; inset: 0; width: 100%; 
    Under 700px wide: one panel at a time, chosen from a tab bar at the bottom (body[data-tab]).
    The page scrolls normally; overlays (search, sheets, QR) stay full screen. */
 .tabbar { display: none; }
+#week-panel { display: none; }
+.hour.more { display: none; }
 .seg { display: none; gap: 4px; padding: 4px; margin: -2px 0 12px; border-radius: 12px; background: var(--panel-2); }
 .seg button { flex: 1; border: 0; border-radius: 9px; padding: 8px 0; background: none; color: var(--muted); font: 600 14px/1.2 inherit; font-family: inherit; }
 .seg button.active { background: var(--panel); color: var(--text); box-shadow: 0 1px 4px rgba(0, 0, 0, .3); }
 @media (max-width: 699px) {
   /* the page itself never scrolls (iOS home-screen apps let a fixed bar drift when it does):
      main scrolls inside a full-height column and the tab bar is the column's last row */
-  html, body { height: 100%; overflow: hidden; }
+  html, body { height: var(--app-h, 100%); overflow: hidden; }
   body { display: flex; flex-direction: column; gap: 0;
     padding: 0 max(12px, env(safe-area-inset-right)) 0 max(12px, env(safe-area-inset-left)); }
   main { display: block; flex: 1 1 auto; min-height: 0; overflow-x: hidden; overflow-y: auto; -webkit-overflow-scrolling: touch;
@@ -979,3 +981,40 @@ html.modal-open, html.modal-open body { position: fixed; inset: 0; width: 100%; 
 #info-card, #ls-card { position: relative; }
 #share > .x-close { position: absolute; top: max(16px, env(safe-area-inset-top)); right: max(16px, env(safe-area-inset-right)); width: 48px; height: 48px; }
 .mb-top #mb-q { min-width: 0; width: 0; }
+
+/* ---------------------------------------------------------------- phone, compact
+   Home: three small tiles across, icon on top like the Home app; room buttons as round icons.
+   Now: weather in one tidy block, 12 hours to swipe through, then ferries and the 7 days. */
+@media (max-width: 699px) {
+  #home-panel h2 { font-size: 24px; }
+  #home-panel h2 .icon-btn.h-btn { width: 38px; height: 38px; }
+  #home-panel .tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  #home-panel .tile:not(.wide):not(.wide-row) { flex-direction: column; align-items: flex-start; justify-content: space-between;
+    gap: 8px; min-height: 86px; padding: 11px 11px 10px; border-radius: 16px; }
+  #home-panel .tile:not(.wide):not(.wide-row) > div:last-child { width: 100%; min-width: 0; }
+  #home-panel .tile:not(.wide):not(.wide-row) .ic svg.i { width: 24px; height: 24px; }
+  #home-panel .tile:not(.wide):not(.wide-row) .nm { font-size: 14px; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #home-panel .tile:not(.wide):not(.wide-row) .st { font-size: 12px; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #home-panel .tile.adjustable::after { top: 12px; right: 11px; }
+  .room-h { min-height: 34px; margin: 8px 2px -2px; font-size: 13px; }
+  .room-h:first-child { margin-top: 2px; }
+  .room-all { width: 34px; height: 34px; padding: 0; justify-content: center; border-radius: 50%; }
+  .room-all span { display: none; }
+  .room-all svg.i { width: 17px; height: 17px; }
+  .room-btns { gap: 8px; }
+
+  #week-panel { display: block; }
+  #week-panel .wk-row { padding: 10px 0; }
+  #weather-panel { cursor: default; }
+  #weather-panel .now { align-items: center; gap: 14px; }
+  #weather-panel .w-icon svg.i { width: 52px; height: 52px; }
+  #weather-panel .w-temp { font-size: 46px; }
+  #weather-panel .now-text .muted { font-size: 16px; }
+  #weather-panel .details { font-size: 14px; margin-top: 6px; }
+  #weather-panel .rain-summary { font-size: 16px; margin: 14px 0 6px; }
+  #weather-panel .rain-chart { height: 52px; }
+  .hour.more { display: block; }
+  #weather-panel .hourly { margin: 12px 0 0; padding: 0 0 2px; gap: 6px; scroll-snap-type: x proximity; scrollbar-width: none; }
+  #weather-panel .hourly::-webkit-scrollbar { display: none; }
+  #weather-panel .hour { flex: 0 0 52px; min-width: 52px; padding: 7px 2px; scroll-snap-align: start; }
+}
