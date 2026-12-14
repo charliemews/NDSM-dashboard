@@ -966,3 +966,16 @@ html.modal-open, html.modal-open body { position: fixed; inset: 0; width: 100%; 
   .tabbar .tb-ic .i { width: 26px; height: 26px; }
   .tabbar button.active { color: var(--ochre); }
 }
+
+/* × close button, top right of every popup (the plus icon turned 45°) */
+.x-close { flex: none; width: 40px; height: 40px; border-radius: 50%; border: 0; padding: 0; background: var(--panel-2); color: var(--muted);
+  display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.x-close svg.i { width: 22px; height: 22px; transform: rotate(45deg); }
+.x-close:active { background: var(--rust-soft); color: var(--text); }
+.is-head > :first-child, .ls-head > :first-child { flex: 1; min-width: 0; }
+.is-head > .x-close, .ls-head > .x-close { margin-left: 10px; }
+.mb-top .x-close { width: 50px; height: 50px; border-radius: 16px; }
+.x-close.floating { position: absolute; top: 14px; right: 14px; z-index: 1; }
+#info-card, #ls-card { position: relative; }
+#share > .x-close { position: absolute; top: max(16px, env(safe-area-inset-top)); right: max(16px, env(safe-area-inset-right)); width: 48px; height: 48px; }
+.mb-top #mb-q { min-width: 0; width: 0; }

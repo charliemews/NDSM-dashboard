@@ -1743,6 +1743,31 @@
   // back from the background (phone unlocked, app reopened): fresh data straight away, not on the next timer
   document.addEventListener('visibilitychange', () => { if (!document.hidden && isPhone()) loadAll(); });
 
+  // ------------------------------------------------------------ close buttons
+  // Every popup gets an × at the top right. The sheets' contents are redrawn often, so the × is added to
+  // their heading (beside any power button) whenever they change; search and the QR codes have one in the HTML.
+  function addCloser(card) {
+    const put = () => {
+      if (card.querySelector(':scope > .x-close, .is-head > .x-close, .ls-head > .x-close')) return;
+      const b = document.createElement('button');
+      b.className = 'x-close'; b.setAttribute('aria-label', 'Close'); b.innerHTML = icon('plus');
+      const head = card.querySelector(':scope > .is-head, :scope > .ls-head');
+      if (head) head.append(b); else { b.classList.add('floating'); card.prepend(b); }
+    };
+    new MutationObserver(put).observe(card, { childList: true });
+    put();
+  }
+  addCloser($('info-card')); addCloser($('ls-card'));
+  for (const b of document.querySelectorAll('.x-close')) b.innerHTML = icon('plus');
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('.x-close')) return;
+    e.stopPropagation();
+    if (!$('light-sheet').hidden) closeSheet();
+    else if (!$('info-sheet').hidden) closeInfo();
+    else if (!$('music-browse').hidden) closeBrowse();
+    else if (!$('share').hidden) closeShare();
+  }, true);
+
   // ------------------------------------------------------------ start
   $('share-btn').innerHTML = icon('qr-code');
   $('guide-btn').innerHTML = icon('info');
