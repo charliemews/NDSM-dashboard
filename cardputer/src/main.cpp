@@ -467,6 +467,15 @@ static void drawHeader(const String& title) {
   canvas.drawString(right, W - 4, HEADER / 2);
 }
 
+static const char* wifiText() {
+  switch (WiFi.status()) {
+    case WL_CONNECTED: return "Loading rooms...";
+    case WL_NO_SSID_AVAIL: return "Wi-Fi " WIFI_SSID " not found";
+    case WL_CONNECT_FAILED: return "Wi-Fi password refused";
+    default: return "Connecting to Wi-Fi...";
+  }
+}
+
 static void draw() {
   canvas.fillScreen(C_BG);
   String title;
@@ -475,7 +484,7 @@ static void draw() {
     canvas.setFont(&fonts::efontJA_14);
     canvas.setTextDatum(middle_center);
     canvas.setTextColor(C_DIM);
-    canvas.drawString(WiFi.status() == WL_CONNECTED ? "Loading rooms..." : "Connecting to Wi-Fi...", W / 2, H / 2 + 8);
+    canvas.drawString(wifiText(), W / 2, H / 2 + 8);
   } else {
     auto rows = currentRows(title);
     drawHeader(title);
@@ -639,7 +648,10 @@ static void setStage(int stage) {
 void setup() {
   auto cfg = M5.config();
   M5Cardputer.begin(cfg, true);
-  M5Cardputer.Display.setRotation(1);
+  // Landscape. Newer M5GFX already turns the Cardputer's panel, so rotation 0 is
+  // landscape there; older releases need 1. Pick whichever makes it wide.
+  M5Cardputer.Display.setRotation(0);
+  if (M5Cardputer.Display.width() < M5Cardputer.Display.height()) M5Cardputer.Display.setRotation(1);
   M5Cardputer.Display.setBrightness(120);
   canvas.setColorDepth(16);
   canvas.createSprite(W, H);
@@ -712,7 +724,7 @@ void loop() {
     redraw = true;
   }
   static uint32_t lastHeader = 0;
-  if (now - lastHeader > 30000) {  // battery and Wi-Fi in the header
+  if (now - lastHeader > (loaded ? 30000u : 1000u)) {  // battery, Wi-Fi and the loading message
     lastHeader = now;
     redraw = true;
   }
