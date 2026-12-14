@@ -601,6 +601,31 @@ async function currentGroup(entity) {
   return g.length ? g : [entity];
 }
 
+// Speakers with their own power and inputs (the KEF, through its sourceEntity) don't wake for Music
+// Assistant by themselves: in standby, or on TV or optical, the stream goes nowhere. So before music goes
+// to them, switch them on and to their network input (Wi-Fi), then give them a moment to come up.
+const NETWORK_SOURCE = /^(wi-?fi|network|airplay|streaming)$/i;
+async function wakeSpeakers(entities) {
+  let woke = false;
+  for (const e of entities) {
+    const target = music.find((m) => m.entity === e)?.sourceEntity;
+    if (!target) continue;
+    const s = await haFetch('/api/states/' + target).catch(() => null);
+    if (!s) continue;
+    const a = s.attributes || {};
+    if (['off', 'standby', 'unavailable'].includes(s.state)) {
+      await svc('media_player/turn_on', { entity_id: target }).catch((err) => console.warn('could not switch on', target, err.message));
+      woke = true;
+    }
+    const net = (a.source_list || []).find((x) => NETWORK_SOURCE.test(String(x)));
+    if (net && a.source !== net) {
+      await svc('media_player/select_source', { entity_id: target, source: net }).catch((err) => console.warn('could not change input of', target, err.message));
+      woke = true;
+    }
+  }
+  if (woke) await new Promise((r) => setTimeout(r, 4000)); // until it's back on the network for AirPlay
+}
+
 // Make `players` one group led by players[0], touching only the speakers that change.
 async function setGroup(players) {
   const [leader, ...rest] = players;
@@ -630,6 +655,7 @@ async function playOn(players, b) {
     return;
   }
   if (enqueue === 'replace') {
+    await wakeSpeakers(players);
     await setGroup(players);
     if (b.volume != null) await svc('media_player/volume_set', { entity_id: players, volume_level: Number(b.volume) });
   }
@@ -662,7 +688,10 @@ async function groupAction(leader, entity, join) {
     for (const e of g) demoState[e].attributes.group_members = [...g];
     return;
   }
-  if (join) return svc('media_player/join', { entity_id: leader, group_members: [entity] });
+  if (join) {
+    await wakeSpeakers([entity]);
+    return svc('media_player/join', { entity_id: leader, group_members: [entity] });
+  }
   if (!leaderLeaves) return svc('media_player/unjoin', { entity_id: entity });
   // The leader owns the queue, and unjoining it ends the whole group. So hand the queue
   // (song, position, up next) to the next speaker, regroup the rest under it, and stop the old leader.
