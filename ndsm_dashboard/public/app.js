@@ -136,21 +136,42 @@
   }
 
   // ------------------------------------------------------------ ferries
+  // On a phone the ferries can show the way home instead: boats to NDSM from Centraal and Pontsteiger.
+  // ferryData is always the boats leaving NDSM (the screensaver and alerts use it); ferryHome is the way back.
+  let ferryHome = null;
+  let ferryDir = localStorage.getItem('ferryDir') === 'home' ? 'home' : 'away';
+  const showingHome = () => ferryDir === 'home' && isPhone();
+  const shownFerries = () => (showingHome() ? ferryHome : ferryData);
   async function loadFerries() {
     try {
-      ferryData = await api('/api/ferries');
+      const [away, home] = await Promise.all([api('/api/ferries'), showingHome() ? api('/api/ferries?dir=home') : null]);
+      ferryData = away;
+      if (home) ferryHome = home;
       renderFerries();
       setError('Ferries', ferryData.mock ? 'mock data' : null);
     } catch (e) { setError('Ferries', e.message); }
   }
+  function setFerryDir(dir) {
+    ferryDir = dir;
+    localStorage.setItem('ferryDir', dir);
+    renderFerryDir();
+    if (dir === 'home' && !ferryHome) $('ferries').innerHTML = '<div class="empty">Loading…</div>';
+    renderFerries(); loadFerries();
+  }
+  function renderFerryDir() {
+    for (const b of document.querySelectorAll('#ferry-dir button')) b.classList.toggle('active', b.dataset.dir === ferryDir);
+  }
+  $('ferry-dir').addEventListener('click', (e) => { const b = e.target.closest('button[data-dir]'); if (b) setFerryDir(b.dataset.dir); });
+  renderFerryDir();
 
   function renderFerries() {
-    if (!ferryData) return;
-    $('ferry-alerts').innerHTML = (ferryData.alerts || []).map((a) =>
+    const fd = shownFerries();
+    if (!fd) return;
+    $('ferry-alerts').innerHTML = (fd.alerts || []).map((a) =>
       `<div class="f-alert ${a.level}"><span>${icon(a.level === 'warn' ? 'triangle-alert' : 'info')}</span><span>${esc(a.text)}${a.source ? `<span class="src">${esc(a.source)} service message</span>` : ''}</span></div>`).join('');
     renderAlerts();
     const now = Date.now();
-    const deps = ferryData.departures.filter((d) => new Date(d.expected) > now - 30e3);
+    const deps = fd.departures.filter((d) => new Date(d.expected) > now - 30e3);
     // group by line + destination; order by the configured line order, then by next departure
     const groups = new Map();
     for (const d of deps) {
@@ -179,12 +200,12 @@
       const m2 = second ? minsTo(second) : null;
       const also = second ? `<span class="also">also in ${m2} min</span>` : '';
       return `<button class="line-card" data-line="${esc(next.line)}" data-dest="${esc(next.destination)}">
-        <div class="lc-top"><span class="line-badge ${esc(next.line)}">${esc(next.line)}</span><span class="dest">${esc(next.destination)}</span>
+        <div class="lc-top"><span class="line-badge ${esc(next.line)}">${esc(next.line)}</span><span class="dest">${esc(ferryLabel(next))}</span>
           <span class="mins">${m <= 0 ? 'now' : m}${m > 0 ? '<small>min</small>' : ''}</span></div>
         <div class="lc-sub"><span>${fmtTime(next.expected)}${lateTag(next)}${next.realtime ? '<span class="live-dot" title="live"></span>' : ''}</span>${also}</div>
       </button>`;
     }).join('');
-    $('ferry-updated').textContent = 'updated ' + fmtTime(ferryData.updated);
+    $('ferry-updated').textContent = 'updated ' + fmtTime(fd.updated);
     if (infoLine && !$('info-sheet').hidden) $('info-card').innerHTML = ferrySheetHTML(infoLine.line, infoLine.dest);
   }
 
@@ -205,8 +226,11 @@
   let infoLine = null; // which ferry line the open timetable shows, so it can refresh
   $('info-sheet').addEventListener('click', (e) => { if (e.target.id === 'info-sheet') closeInfo(); });
 
+  // the way home reads "from Centraal Station"; boats leaving NDSM show where they go
+  const ferryLabel = (d) => (d.from ? `from ${d.from}` : d.destination);
   function ferrySheetHTML(line, dest) {
     const now = Date.now(), end = nightEnd();
+    const ferryData = shownFerries(); // the direction on screen (the outer ferryData is always from NDSM)
     const all = ferryData.departures.filter((d) => d.line === line && d.destination === dest);
     const tonight = all.filter((d) => new Date(d.expected) > now - 30e3 && new Date(d.planned) < end);
     const running = tonight.filter((d) => !d.cancelled);
@@ -222,11 +246,11 @@
       return `<span class="tt ${cls}">${fmtTime(d.expected)}${delay(d) >= 1 && !d.cancelled ? `<small>+${delay(d)}</small>` : ''}${d === last && sure ? '<em>last boat</em>' : ''}</span>`;
     }).join('');
     // just the timetable: the last boat is marked once it's certain, the next one is outlined
-    return `<div class="is-head"><div class="is-title"><span class="line-badge ${esc(line)}">${esc(line)}</span>${esc(dest)}</div></div>
+    return `<div class="is-head"><div class="is-title"><span class="line-badge ${esc(line)}">${esc(line)}</span>${esc(all[0] ? ferryLabel(all[0]) : dest)}</div></div>
       ${cells ? `<div class="tt-grid">${cells}</div>` : '<div class="empty">No more boats in the feed tonight.</div>'}`;
   }
   $('ferries').addEventListener('click', (e) => {
-    const c = e.target.closest('.line-card'); if (!c || !ferryData) return;
+    const c = e.target.closest('.line-card'); if (!c || !shownFerries()) return;
     infoLine = { line: c.dataset.line, dest: c.dataset.dest };
     openInfo(ferrySheetHTML(infoLine.line, infoLine.dest));
   });
