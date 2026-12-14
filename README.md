@@ -1,4 +1,4 @@
-# NDSM home dashboard (iPad)
+# NDSM home dashboard (iPad and phone)
 
 ![Dashboard on an iPad](docs/screenshot-ipad.png)
 
@@ -108,6 +108,16 @@ The older approach, a ▶ button that runs an iPad Shortcut (`musicShortcuts`), 
 **Dark screen at night (optional).** A web page can't change the screen brightness, so the screensaver only goes nearly black. For a really dark screen:
 - [ ] Shortcuts → Automation → **+** → Time of Day 23:00 → **Run Immediately** → action **Set Brightness** 5%.
 - [ ] A second automation at 07:00 → Set Brightness 60%.
+
+## 5b. On your phone (optional)
+
+The same address works on a phone. Under 700 px wide the dashboard switches to a phone layout: one panel at a time, picked from a tab bar at the bottom (**Home** controls, **Music**, and **Now** for the clock, weather and ferries). There's no screensaver on a phone, and the data refreshes as soon as you open it.
+
+- [ ] In **Safari** on the iPhone, open `http://<pi-ip>:8080` → Share → **Add to Home Screen**. It opens full screen and remembers the last tab.
+
+**Away from home.** The dashboard has no login, so never forward port 8080 on the router. Use a VPN into your home network instead; the dashboard only uses relative addresses, so any VPN works:
+- **Tailscale** (recommended): install the **Tailscale** app in Home Assistant (Settings → Apps → store) and the Tailscale app on the phone, sign in to both with the same account. Then open `http://<pi's Tailscale name or 100.x address>:8080`. No router changes, and it works even if your internet provider doesn't give you a public IP address.
+- **The router's own VPN server** (for example Deco → More → VPN Server): works too, but needs a public IP address from your provider and usually dynamic DNS. Connect the VPN on the phone, then use the normal `http://<pi-ip>:8080`.
 
 ## 6. Check it works
 
