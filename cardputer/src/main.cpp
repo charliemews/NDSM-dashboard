@@ -549,8 +549,18 @@ static void openRoom(int i) {
   scrollTop = 0;
 }
 
+// Older M5Cardputer releases report Backspace as `del` and have no `backspace` or `esc`
+// fields, so read them only when they exist.
+template <typename T> static auto backspaceOf(const T& k, int) -> decltype(k.backspace, bool()) { return k.backspace || k.del; }
+template <typename T> static bool backspaceOf(const T& k, long) { return k.del; }
+template <typename T> static auto escOf(const T& k, int) -> decltype(k.esc, bool()) { return k.esc; }
+template <typename T> static bool escOf(const T&, long) { return false; }
+
 static void handleKeys(Keyboard_Class::KeysState& k, bool repeat) {
-  bool up = k.up, down = k.down, left = k.left, right = k.right;
+  // The arrows are the ; . , / keys; with Fn held some library versions report them
+  // as up/down/left/right instead, which this ignores (Fn isn't needed).
+  bool up = false, down = false, left = false, right = false, esc = escOf(k, 0);
+  bool backspace = backspaceOf(k, 0);
   String typed;
   for (char c : k.word) {
     switch (c) {
@@ -558,7 +568,7 @@ static void handleKeys(Keyboard_Class::KeysState& k, bool repeat) {
       case '.': down = true; break;
       case ',': left = true; break;
       case '/': right = true; break;
-      case '`': k.esc = true; break;
+      case '`': esc = true; break;
       default: typed += c;
     }
   }
@@ -576,8 +586,8 @@ static void handleKeys(Keyboard_Class::KeysState& k, bool repeat) {
       openRoom(cursor);
     }
   }
-  if (k.esc || k.del) back();
-  if (k.backspace) {
+  if (esc) back();
+  if (backspace) {
     if (query.length()) {
       query.remove(query.length() - 1);
       cursor = 0;
