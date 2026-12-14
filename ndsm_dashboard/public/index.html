@@ -91,6 +91,7 @@
 
   <!-- sharing: Wi-Fi and link QR codes for guests. Tap anywhere to close. -->
   <div id="share" hidden>
+    <button class="x-close" aria-label="Close"></button>
     <div class="share-cards" id="share-cards"></div>
     <div class="share-hint">Tap anywhere to close</div>
   </div>
@@ -99,7 +100,8 @@
   <div id="music-browse" hidden>
     <div class="mb-card">
       <div class="mb-top">
-        <input id="mb-q" type="search" placeholder="Artists, albums, playlists, songs" autocomplete="off" autocorrect="off" enterkeyhint="search">
+        <input id="mb-q" type="search" placeholder="Artists, albums, songs" autocomplete="off" autocorrect="off" enterkeyhint="search">
+        <button class="x-close" aria-label="Close"></button>
       </div>
       <div class="mb-speakers" id="mb-speakers"></div>
       <div class="mb-results" id="mb-results"></div>
