@@ -1450,7 +1450,7 @@
   }
   function hideSaver() { saverMode = null; $('saver').hidden = true; lastTouch = Date.now(); sessionStorage.setItem('lastTouch', String(lastTouch)); }
   function checkIdle() {
-    if (saverMode) return;
+    if (saverMode || isPhone()) return; // a phone has its own screen lock
     // screensaver.idleSeconds, default 30. The old idleMinutes (10 in earlier example configs) is ignored.
     const sc = cfg.screensaver || {};
     const limit = sc.idleSeconds != null ? Number(sc.idleSeconds) : 30;
@@ -1699,6 +1699,25 @@
     const busy = ['music-browse', 'info-sheet', 'light-sheet', 'share'].some((id) => $(id) && !$(id).hidden);
     if (updatePending && !busy) location.reload();
   }
+
+  // ------------------------------------------------------------ phone: one panel at a time, tabs at the bottom
+  // The same page as the iPad; below 700px wide the CSS shows only the panel for body[data-tab].
+  const phoneQuery = matchMedia('(max-width: 699px)');
+  function isPhone() { return phoneQuery.matches; }
+  function setTab(tab) {
+    if (!['home', 'music', 'now'].includes(tab)) tab = 'home';
+    document.body.dataset.tab = tab;
+    for (const b of document.querySelectorAll('#tabbar button')) b.classList.toggle('active', b.dataset.tab === tab);
+    localStorage.setItem('phoneTab', tab);
+    scrollTo(0, 0);
+  }
+  for (const b of document.querySelectorAll('#tabbar button')) {
+    b.querySelector('.tb-ic').innerHTML = icon(b.querySelector('.tb-ic').dataset.icon);
+    b.addEventListener('click', () => setTab(b.dataset.tab));
+  }
+  setTab(localStorage.getItem('phoneTab'));
+  // back from the background (phone unlocked, app reopened): fresh data straight away, not on the next timer
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && isPhone()) loadAll(); });
 
   // ------------------------------------------------------------ start
   $('share-btn').innerHTML = icon('qr-code');

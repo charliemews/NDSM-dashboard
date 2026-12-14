@@ -919,3 +919,44 @@ html.modal-open, html.modal-open body { position: fixed; inset: 0; width: 100%; 
 .ls-power:disabled { opacity: .35; }
 .np-pick-text { cursor: pointer; }
 .np-pick-text:active { opacity: .7; }
+
+/* ---------------------------------------------------------------- phone
+   Under 700px wide: one panel at a time, chosen from a tab bar at the bottom (body[data-tab]).
+   The page scrolls normally; overlays (search, sheets, QR) stay full screen. */
+.tabbar { display: none; }
+@media (max-width: 699px) {
+  html, body { height: auto; min-height: 100%; overflow: visible; }
+  body { display: block; padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
+    calc(84px + env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); }
+  main { display: block; overflow: visible; }
+  .right-col, .right-panels { display: block; }
+  .info-col .panel, .info-col #ferry-panel, .info-col #clock-panel { flex: none; }
+  #home-panel .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #home-panel .tile:not(.wide):not(.wide-row) .nm { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .panel { overflow: visible; border-radius: 20px; padding: 16px 14px 14px; }
+  .info-col { display: flex; flex-direction: column; gap: 12px; }
+  body:not([data-tab="now"]) .info-col,
+  body:not([data-tab="music"]) #music-panel,
+  body:not([data-tab="home"]) #home-panel { display: none; }
+  #clock-panel { padding: 14px 18px; }
+  #clock-panel .clock { font-size: 64px; }
+  #clock-panel .date { font-size: 18px; }
+
+  /* sheets: full width, and the 7-day forecast and timetable fit a phone */
+  .is-card { width: calc(100vw - 20px); padding: 18px 16px 18px; border-radius: 24px; }
+  .tt-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .wk-row { grid-template-columns: 58px 26px minmax(0, 1fr) 28px 44px 28px; gap: 6px; }
+  .wk-day { font-size: 15px; white-space: nowrap; }
+  .wk-ic svg.i { width: 24px; height: 24px; }
+  .wk-txt { font-size: 14px; }
+  .wk-txt > span { font-size: 12px; }
+  .wk-t { font-size: 16px; }
+
+  .tabbar { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 50;
+    padding: 6px max(10px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+    background: rgba(15, 21, 18, .92); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); border-top: 1px solid var(--edge); }
+  .tabbar button { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 0;
+    background: none; border: 0; color: var(--muted); font: 600 11px/1.2 inherit; font-family: inherit; }
+  .tabbar .tb-ic .i { width: 26px; height: 26px; }
+  .tabbar button.active { color: var(--ochre); }
+}
