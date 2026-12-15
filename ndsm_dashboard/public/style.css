@@ -1018,3 +1018,18 @@ html.modal-open, html.modal-open body { position: fixed; inset: 0; width: 100%; 
   #weather-panel .hourly::-webkit-scrollbar { display: none; }
   #weather-panel .hour { flex: 0 0 52px; min-width: 52px; padding: 7px 2px; scroll-snap-align: start; }
 }
+
+/* phone: room scenes popup. Scene buttons three across in rows (not one squeezed row),
+   names in full; the colour wheel goes under the sliders. */
+@media (max-width: 699px) {
+  .sc-grid { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-columns: auto; gap: 8px; }
+  .sc-btn { padding: 12px 10px; gap: 8px; font-size: 14px; border-radius: 16px; min-width: 0; }
+  .sc-nm { max-width: 100%; overflow-wrap: break-word; line-height: 1.2; }
+  .sc-ctl { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .sc-wheel { width: min(240px, 100%); margin: 0 auto; }
+  .sc-light { font-size: 14px; }
+}
+@media (max-width: 699px) {
+  /* tile names: up to two lines rather than cut short ("Kitchen blinds") */
+  #home-panel .tile:not(.wide):not(.wide-row) .nm { white-space: normal; overflow-wrap: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+}
