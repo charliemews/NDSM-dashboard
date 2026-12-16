@@ -343,7 +343,8 @@
     if ((t.doneStates || ['end']).includes(t.state) || (t.failStates || []).includes(t.state)) return 'end';
     const idle = (t.idleStates || ['power_off', 'off']).includes(t.state);
     const at = t.finished && Date.parse(t.finished.at);
-    return idle && at && Date.now() - at < 8 * 3600e3 ? t.finished.at : null;
+    // a finish shows for 1 hour, then the tile goes back to idle
+    return idle && at && Date.now() - at < 3600e3 ? t.finished.at : null;
   }
   // the tile's own icon (a printer, say) where it's one of ours, else the washing machine
   const applianceIcon = (t) => (t.icon && window.ICONS && window.ICONS[t.icon] ? t.icon : 'washing-machine');
