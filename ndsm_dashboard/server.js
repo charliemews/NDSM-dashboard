@@ -279,6 +279,7 @@ const printerIds = (p) => ({
   task: `sensor.${p}_task_name`, light: `light.${p}_chamber_light`, hms: `binary_sensor.${p}_hms_errors`, error: `binary_sensor.${p}_print_error`,
   humidity: `sensor.${p}_ams_humidity`, cover: `image.${p}_cover_image`, camera: `camera.${p}_camera`, external: `sensor.${p}_external_spool_external_spool`,
   trays: [1, 2, 3, 4].map((i) => `sensor.${p}_ams_tray_${i}`),
+  end: `sensor.${p}_end_time`,
 });
 const printerEntities = (t) => (typeof t.printer === 'string' && /^[a-z0-9_]+$/.test(t.printer) ? Object.values(printerIds(t.printer)).flat() : []);
 const allowed = new Set([...tiles.filter((t) => t.kind !== 'appliance').flatMap(members), ...musicEntities,
@@ -439,7 +440,8 @@ async function homeState() {
       // a 3D printer: percent done and layer x of y
       progress: t.progressEntity ? Number.parseFloat(states[t.progressEntity]?.state) : undefined,
       layers: Array.isArray(t.layerEntities) ? t.layerEntities.map((e) => Number.parseInt(states[e]?.state, 10)) : undefined,
-      remaining: t.remainingEntity ? { state: states[t.remainingEntity]?.state, unit: states[t.remainingEntity]?.attributes?.unit_of_measurement } : undefined,
+      remaining: printerEntities(t).length && printerState(t, states).end ? { state: printerState(t, states).end }
+        : t.remainingEntity ? { state: states[t.remainingEntity]?.state, unit: states[t.remainingEntity]?.attributes?.unit_of_measurement } : undefined,
     })),
   };
 }
@@ -539,8 +541,10 @@ function printerState(t, states) {
   const low = printing && active && active.remain != null && active.remain <= (t.lowFilament ?? 10) ? active : null;
   const pic = states[E.cover]?.attributes?.entity_picture;
   if (pic) artPaths.set(t.entity + '#cover', pic);
+  // the integration's own estimate of when the print is done (a timestamp)
+  const end = Date.parse(st(E.end)) ? st(E.end) : null;
   return {
-    nozzle: [num(E.nozzle), num(E.nozzleTarget)], bed: [num(E.bed), num(E.bedTarget)], chamber: num(E.chamber),
+    end, nozzle: [num(E.nozzle), num(E.nozzleTarget)], bed: [num(E.bed), num(E.bedTarget)], chamber: num(E.chamber),
     camera: Boolean(st(E.camera)) && st(E.camera) !== 'unavailable',
     task: st(E.task), light: st(E.light), lightEntity: E.light, humidity: num(E.humidity),
     trays, external: external && !external.empty ? external : null, errors: [...new Set(errors)], low,
