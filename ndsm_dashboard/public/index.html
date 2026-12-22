@@ -59,7 +59,7 @@
     </section>
 
     <section class="panel" id="home-panel">
-      <h2>Home <span class="h-temp" id="indoor" hidden></span><button id="guide-btn" class="icon-btn h-btn" aria-label="What the switches do" hidden></button><button id="share-btn" class="icon-btn h-btn" aria-label="Wi-Fi QR code" hidden></button></h2>
+      <h2>Home <span class="h-temp" id="indoor" hidden></span><button id="guide-btn" class="icon-btn h-btn" aria-label="What the switches do" hidden></button><button id="cal-btn" class="icon-btn h-btn" aria-label="Shared calendar"></button><button id="share-btn" class="icon-btn h-btn" aria-label="Wi-Fi QR code" hidden></button></h2>
       <div id="tiles" class="tiles"></div>
       <!-- bottom of the home tile: alerts and data status -->
       <div class="bar">
@@ -100,6 +100,24 @@
     <button class="x-close" aria-label="Close"></button>
     <div class="share-cards" id="share-cards"></div>
     <div class="share-hint">Tap anywhere to close</div>
+  </div>
+
+  <!-- shared calendar: a month, and what's coming up from the day you tap -->
+  <div id="calendar" hidden>
+    <div class="cal-head">
+      <div class="cal-title"><span id="cal-month"></span><span class="cal-name" id="cal-name"></span></div>
+      <div class="cal-nav">
+        <button class="cal-today" id="cal-today">Today</button>
+        <button class="cal-step" id="cal-prev" aria-label="Previous month"></button>
+        <button class="cal-step" id="cal-next" aria-label="Next month"></button>
+      </div>
+      <button class="x-close" aria-label="Close"></button>
+    </div>
+    <div class="cal-body" id="cal-body">
+      <div class="cal-month"><div class="cal-dows" id="cal-dows"></div><div class="cal-grid" id="cal-grid"></div></div>
+      <div class="cal-list" id="cal-list"></div>
+    </div>
+    <div class="cal-msg" id="cal-msg" hidden></div>
   </div>
 
   <!-- music browse: search Music Assistant or pick something recent, on the chosen speakers -->

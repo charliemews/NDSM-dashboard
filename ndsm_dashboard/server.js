@@ -1154,6 +1154,64 @@ const sharePublic = () => share.map((it, i) => ({
 // ---------------------------------------------------------------- http
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json', '.json': 'application/json' };
 
+// ---------------------------------------------------------------- shared calendar
+// Read through Home Assistant (Remote Calendar or Google Calendar integration). Which one to show is
+// "calendar": { "entity": "calendar.…" } in config.json, or picked once on the dashboard and kept in
+// calendar.json. The dashboard has no login, so only that calendar can be read, and once it's picked
+// another one can't be chosen from the page.
+const CALENDAR_PATH = path.join(path.dirname(CONFIG_PATH), 'calendar.json');
+let calendarPick = (() => { try { return JSON.parse(fs.readFileSync(CALENDAR_PATH, 'utf8')).entity || null; } catch { return null; } })();
+const calendarEntity = () => config.calendar?.entity || calendarPick;
+const haCalendars = () => cached('calendars', 30e3, () => haFetch('/api/calendars'));
+
+// Home Assistant reads a remote calendar only once a day, so ask for a fresh copy when someone looks.
+let calendarRefreshed = { entity: null, t: 0 };
+async function refreshCalendar(entity) {
+  if (calendarRefreshed.entity === entity && Date.now() - calendarRefreshed.t < 5 * 60e3) return;
+  calendarRefreshed = { entity, t: Date.now() };
+  try { await haFetch('/api/services/homeassistant/update_entity', { method: 'POST', body: JSON.stringify({ entity_id: entity }) }); }
+  catch (e) { console.error('calendar refresh:', e.message); } // what Home Assistant already has is still worth showing
+}
+
+const addDays = (date, n) => { const d = new Date(date + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+// Events of a month's grid (whole weeks), and a month beyond it for the "coming up" list.
+async function calendarMonth(month) {
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month || '')) throw new Error('month should look like 2026-12');
+  const from = addDays(month + '-01', -7), to = addDays(month + '-01', 75);
+  if (!HA_LIVE) return { name: 'Shared calendar', demo: true, events: demoEvents() };
+  const entity = calendarEntity();
+  if (!entity) return { choose: (await haCalendars()).map((c) => ({ entity: c.entity_id, name: c.name })) };
+  const known = (await haCalendars()).find((c) => c.entity_id === entity);
+  if (!known) throw new Error(`Home Assistant has no calendar ${entity}`);
+  await refreshCalendar(entity);
+  const range = `start=${encodeURIComponent(amsterdamToISO(from + 'T00:00:00'))}&end=${encodeURIComponent(amsterdamToISO(to + 'T00:00:00'))}`;
+  const events = await cached(`calendar ${entity} ${month}`, 30e3, () => haFetch(`/api/calendars/${encodeURIComponent(entity)}?${range}`));
+  return { name: known.name, events: events.map(slimEvent) };
+}
+// All-day events have dates (the end is the day after the last one), the others have times.
+const slimEvent = (e) => ({
+  title: e.summary || 'Busy', allDay: Boolean(e.start.date),
+  start: e.start.date || e.start.dateTime, end: e.end.date || e.end.dateTime, location: e.location || null,
+});
+async function chooseCalendar(entity) {
+  if (calendarEntity()) throw new Error('A calendar is already chosen');
+  if (!HA_LIVE || !(await haCalendars()).some((c) => c.entity_id === entity)) throw new Error('No such calendar');
+  await fs.promises.writeFile(CALENDAR_PATH, JSON.stringify({ entity }, null, 2));
+  calendarPick = entity;
+}
+function demoEvents() {
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(new Date());
+  const timed = (n, from, to, title, location = null) => ({ title, allDay: false, location, start: amsterdamToISO(`${addDays(today, n)}T${from}:00`), end: amsterdamToISO(`${addDays(today, n)}T${to}:00`) });
+  const days = (n, len, title, location = null) => ({ title, allDay: true, location, start: addDays(today, n), end: addDays(today, n + len) });
+  return [
+    timed(-6, '19:30', '22:00', 'Cinema', 'Eye Filmmuseum'), days(-3, 1, 'Bins out'),
+    timed(0, '09:00', '09:45', 'Dentist'), timed(0, '18:30', '21:00', 'Dinner with friends', 'Pllek, NDSM'),
+    timed(1, '10:00', '11:00', 'Plumber'), days(3, 4, 'Weekend in Antwerp', 'Antwerp'), timed(4, '20:00', '22:30', 'Concert'),
+    timed(4, '12:30', '14:00', 'Lunch'), timed(4, '15:00', '16:00', 'Museum'), timed(4, '17:00', '18:00', 'Drinks'), timed(4, '23:00', '23:30', 'Late train'),
+    days(9, 1, 'Birthday'), timed(12, '19:00', '20:30', 'Yoga'), days(20, 7, 'Holiday'),
+  ];
+}
+
 function send(res, code, obj) {
   res.writeHead(code, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
   res.end(JSON.stringify(obj));
@@ -1178,6 +1236,11 @@ const server = http.createServer(async (req, res) => {
     }
     if (url.pathname === '/api/ferries') return send(res, 200, await ferries(url.searchParams.get('dir')));
     if (url.pathname === '/api/weather') return send(res, 200, await weather());
+    if (url.pathname === '/api/calendar' && req.method === 'GET') return send(res, 200, await calendarMonth(url.searchParams.get('month')));
+    if (url.pathname === '/api/calendar/choose' && req.method === 'POST') {
+      await chooseCalendar(String((await readBody(req)).entity));
+      return send(res, 200, { ok: true });
+    }
     if (url.pathname === '/api/art') return albumArt(url.searchParams.get('entity'), res);
     if (url.pathname === '/api/printer/camera') return printerCamera(url.searchParams.get('entity'), res);
     if (url.pathname === '/api/printer/stream') return send(res, 200, await printerStream(url.searchParams.get('entity')));
