@@ -20,6 +20,7 @@ A full-screen dashboard for a wall-mounted iPad, laid out for the **iPad Pro 12.
   - **Start buttons:** each one groups the speakers and starts a playlist through Music Assistant.
 - **Right, home controls**, grouped by room with Living room first. Tiles show their icon on top with the name and state below. This column also has the washing machine, whose tile turns green when the wash is done.
 - **Wi-Fi QR button** at the top right of the Home tile: guests scan it to join the Wi-Fi.
+- **Calendar button** next to it: your shared calendar, a month at a time, with what's coming up beside it.
 - **Bottom of the Home tile:** any data errors.
 - **Three equal columns** on the iPad in landscape: clock, weather and ferries; music; home.
 - **Screensaver:** a calm, dim clock screen after a few idle minutes, the same day and night.
@@ -152,6 +153,7 @@ The same address works on a phone. Under 700 px wide the dashboard switches to a
 | `musicShortcuts` | Older alternative: buttons that run an iPad Shortcut, `{ "name": "button text", "shortcut": "exact Shortcut name", "icon": "play" }`. iPadOS asks for permission each time. |
 | `sourceLabels` | Friendly names for speaker inputs, e.g. `"analog": "Record player"`. Matching ignores upper and lower case. |
 | `share` | The Wi-Fi QR code: `{ "type": "wifi", "title": "Wi-Fi", "subtitle": "…", "ssid": "network name", "password": "…", "showPassword": true }`. Add `"hidden": true` for a hidden network, `"security": "WEP"` for very old routers. |
+| `calendar` | Optional: `{ "entity": "calendar.…" }`, the Home Assistant calendar behind the calendar button. Left out, the dashboard asks once which one to show and remembers it. See [Shared calendar](#how-things-work). |
 | `roomOrder` | Order of the rooms in the Home column, e.g. `["Living room", "Kitchen", "Bedroom", "Bathroom", "Whole home"]`. Rooms not listed come after these; "Other" comes last. |
 | `indoorTemperature` | Optional. The temperature next to "Home": one sensor or a list, e.g. `["sensor.living_room_homepod_temperature", "sensor.bathroom_homepod_temperature"]` (several are averaged; hold a finger on it to see each one). Left out, any temperature sensor with "HomePod" in its name or ID is used, and nothing shows if there's none. |
 | `tiles` | Your devices (see below). Only entities listed here can be controlled through the dashboard. |
@@ -219,6 +221,13 @@ The `icon` of a tile, speaker or music button is the name of a line icon:
 - **Built to stay dark:** pure black, dim warm text, no filled shapes (ferry lines and alerts are coloured text only), and it fades in.
 - **Waking it:** tap anywhere.
 - **Content position:** it drifts slowly to a new spot every minute so nothing sits on the same pixels all night.
+
+**Shared calendar.**
+- **Setting it up:** the dashboard shows a calendar that's in Home Assistant. For a Google calendar, open Google Calendar on a computer → ⚙️ → Settings → pick the calendar on the left → **Integrate calendar** → copy the **Secret address in iCal format**. In HA: Settings → Devices & services → Add integration → **Remote Calendar**, give it a name and paste the address. Then tap the calendar button and pick it. Calendars from HA's Google Calendar integration work too.
+- **Changing which one it shows:** you pick once. To change it, set `calendar` in `config.json`, or delete `calendar.json` next to it, and restart the add-on.
+- **Fresh events:** opening the calendar asks Home Assistant for the latest version, at most every 5 minutes. Google can take a while to put a new event in the iCal address.
+- **Read only:** add and change events in Google Calendar.
+- **Privacy:** anyone on your Wi-Fi who opens the dashboard can see the events' titles, times and places. Keep the secret address to yourself: whoever has it can read the calendar.
 
 **Wi-Fi QR code.**
 - **Setting it up:** in `config.json`, fill in the `share` entry with your network name (`ssid`) and `password`, then restart the add-on. A guest network is best. The button only appears when there is a `share` entry.

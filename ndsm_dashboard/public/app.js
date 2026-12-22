@@ -1472,7 +1472,7 @@
   let saverMode = null; // null | 'on'
   function showSaver() {
     // waking up should land on the main screen, not on whatever window was left open
-    closeShare(); closeInfo(); closeSheet(); closeBrowse();
+    closeShare(); closeInfo(); closeSheet(); closeBrowse(); closeCalendar();
     if (washPick) { washPick = null; loadHome(); }
     saverMode = 'on';
     $('saver').hidden = false;
@@ -1483,7 +1483,8 @@
     if (saverMode || isPhone()) return; // a phone has its own screen lock
     // screensaver.idleSeconds, default 30. The old idleMinutes (10 in earlier example configs) is ignored.
     const sc = cfg.screensaver || {};
-    const limit = sc.idleSeconds != null ? Number(sc.idleSeconds) : 30;
+    let limit = sc.idleSeconds != null ? Number(sc.idleSeconds) : 30;
+    if (limit > 0 && !$('calendar').hidden) limit = Math.max(limit, 120); // time to read the calendar
     if (limit > 0 && Date.now() - lastTouch >= limit * 1e3) showSaver();
   }
   function renderSaver() {
@@ -1708,6 +1709,133 @@
   });
   $('share').addEventListener('click', (e) => { if (!e.target.closest('.cred')) closeShare(); });
 
+  // ------------------------------------------------------------ shared calendar
+  // Days are "2026-12-22" strings in Amsterdam time throughout; an event covers its first to last day.
+  const dayOf = (t) => new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(new Date(t));
+  const addDays = (day, n) => { const d = new Date(day + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+  const fmtDay = (day, opts) => new Date(day + 'T12:00:00Z').toLocaleDateString('en-GB', { timeZone: 'UTC', ...opts });
+  let calMonth = null, calDay = null, calEvents = null, calTimer = null, calSeq = 0;
+  $('cal-dows').innerHTML = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d) => `<div>${d}</div>`).join('');
+
+  function openCalendar() {
+    const today = dayOf(Date.now());
+    calMonth = today.slice(0, 7); calDay = today; calEvents = null;
+    $('cal-name').textContent = '';
+    $('calendar').hidden = false;
+    renderCalendar(); loadCalendar();
+    clearInterval(calTimer);
+    calTimer = setInterval(loadCalendar, 60e3);
+  }
+  function closeCalendar() { $('calendar').hidden = true; clearInterval(calTimer); calSeq++; }
+  function calMessage(html) { $('cal-msg').innerHTML = html || ''; $('cal-msg').hidden = !html; $('cal-body').hidden = Boolean(html); document.querySelector('.cal-nav').hidden = Boolean(html); $('cal-month').hidden = Boolean(html); }
+  async function loadCalendar() {
+    const seq = ++calSeq; // a slow answer for a month you've already left is dropped
+    try {
+      const r = await api('/api/calendar?month=' + calMonth);
+      if (seq !== calSeq) return;
+      if (r.choose) return calMessage(calChooseHTML(r.choose));
+      calEvents = r.events.map((e) => {
+        const first = e.allDay ? e.start : dayOf(e.start);
+        const last = e.allDay ? addDays(e.end, -1) : dayOf(Math.max(new Date(e.start).getTime(), new Date(e.end).getTime() - 1));
+        return { ...e, first, last: last < first ? first : last };
+      }).sort((a, b) => a.first.localeCompare(b.first) || b.allDay - a.allDay || new Date(a.start) - new Date(b.start));
+      $('cal-name').textContent = r.name + (r.demo ? ' (demo)' : '');
+      calMessage(''); renderCalendar();
+    } catch (e) {
+      if (seq === calSeq && !calEvents) calMessage(`<b>The calendar didn't load</b><p>${esc(e.message)}</p>`);
+    }
+  }
+  function calChooseHTML(list) {
+    return list.length
+      ? `<b>Which calendar should this show?</b><div class="cal-pick">${list.map((c) => `<button data-cal="${esc(c.entity)}">${esc(c.name)}</button>`).join('')}</div>
+        <p>You choose once. Anyone on your Wi-Fi who opens the dashboard can see it.</p>`
+      : `<b>No calendar in Home Assistant yet</b><p>Add yours there with the Remote Calendar integration, using the calendar's secret iCal address from Google Calendar's settings. Then open this again.</p>`;
+  }
+  const calWhen = (e, day) => {
+    if (e.allDay) return 'All day';
+    if (e.first === e.last) return `${fmtTime(e.start)} – ${fmtTime(e.end)}`;
+    return day === e.first ? `From ${fmtTime(e.start)}` : day === e.last ? `Until ${fmtTime(e.end)}` : 'All day';
+  };
+  function renderCalendar() {
+    const today = dayOf(Date.now()), events = calEvents || [];
+    const first = calMonth + '-01';
+    $('cal-month').textContent = fmtDay(first, { month: isPhone() ? 'short' : 'long', year: 'numeric' });
+    const start = addDays(first, -((new Date(first + 'T12:00:00Z').getUTCDay() + 6) % 7)); // weeks start on Monday
+    const weeks = [];
+    for (let d = start; d.slice(0, 7) <= calMonth; d = addDays(d, 7)) weeks.push(d);
+    // how many event bars fit in a day (a phone shows dots instead)
+    const grid = $('cal-grid');
+    grid.style.gridTemplateRows = `repeat(${weeks.length}, minmax(0, 1fr))`;
+    const fit = Math.max(1, Math.floor((grid.clientHeight / weeks.length - 44) / 25));
+    grid.innerHTML = weeks.map((mon) => {
+      const days = Array.from({ length: 7 }, (_, i) => addDays(mon, i));
+      // each event keeps one line for the whole week, so a multi-day event reads as one bar
+      const lanes = [];
+      const order = events.filter((e) => e.first <= days[6] && e.last >= mon)
+        .sort((a, b) => (b.first !== b.last) - (a.first !== a.last));
+      for (const e of order) {
+        let l = 0;
+        while (days.some((d) => d >= e.first && d <= e.last && lanes[l]?.[d])) l++;
+        lanes[l] = lanes[l] || {};
+        for (const d of days) if (d >= e.first && d <= e.last) lanes[l][d] = e;
+      }
+      return days.map((d) => {
+        const all = lanes.map((l) => l[d]), n = all.filter(Boolean).length;
+        const lastUsed = all.reduce((m, e, i) => (e ? i : m), -1);
+        const show = lastUsed < fit ? lastUsed + 1 : fit - 1;
+        const shown = all.slice(0, show);
+        const more = n - shown.filter(Boolean).length;
+        const bars = shown.map((e) => {
+          if (!e) return '<i class="cal-ev gap"></i>';
+          const multi = e.first !== e.last, begins = d === e.first || d === mon;
+          const cls = [multi || e.allDay ? 'solid' : '', multi && d !== e.first ? 'from' : '', multi && d !== e.last ? 'to' : ''].join(' ');
+          return `<i class="cal-ev ${cls}">${begins ? `${!e.allDay && !multi ? `<b>${fmtTime(e.start)}</b> ` : ''}${esc(e.title)}` : '&nbsp;'}</i>`;
+        }).join('');
+        const cls = [d.slice(0, 7) !== calMonth ? 'out' : '', d === today ? 'today' : '', d === calDay ? 'sel' : ''].join(' ');
+        return `<button class="cal-day ${cls}" data-day="${d}" aria-label="${fmtDay(d, { weekday: 'long', day: 'numeric', month: 'long' })}, ${n} ${n === 1 ? 'event' : 'events'}">
+          <span class="cal-num">${Number(d.slice(8))}</span>${bars}${more ? `<i class="cal-more">+${more} more</i>` : ''}
+          <span class="cal-dots">${'<i></i>'.repeat(Math.min(3, n))}</span></button>`;
+      }).join('');
+    }).join('');
+
+    // the list: the day you picked, then the days after it that have something on
+    if (!calEvents) { $('cal-list').innerHTML = '<div class="empty">Loading…</div>'; return; }
+    const end = addDays(first, 74), rows = [];
+    for (let d = calDay; d <= end && rows.length < 15; d = addDays(d, 1)) {
+      const on = events.filter((e) => e.first <= d && e.last >= d && (d === calDay || e.first === d)); // a long event is listed once
+      if (!on.length && d !== calDay) continue;
+      const name = d === today ? 'Today' : d === addDays(today, 1) ? 'Tomorrow' : fmtDay(d, { weekday: 'long' });
+      rows.push(`<div class="cal-group"><div class="cal-gh">${name} <span>${fmtDay(d, { day: 'numeric', month: 'long' })}</span></div>
+        ${on.map((e) => `<div class="cal-item${e.allDay ? ' solid' : ''}"><div class="cal-t">${esc(e.title)}</div>
+          <div class="cal-s">${calWhen(e, d)}${e.first !== e.last && d !== e.last ? ` · until ${fmtDay(e.last, { weekday: 'short', day: 'numeric', month: 'short' })}` : ''}${e.location ? ` · ${esc(e.location)}` : ''}</div></div>`).join('')
+          || '<div class="cal-none">Nothing planned</div>'}</div>`);
+    }
+    $('cal-list').innerHTML = rows.join('');
+  }
+  function calGo(month, day) {
+    if (month !== calMonth) { calMonth = month; calEvents = null; }
+    calDay = day; $('cal-list').scrollTop = 0;
+    renderCalendar(); if (!calEvents) loadCalendar();
+  }
+  function calStep(n) {
+    const d = new Date(calMonth + '-15T12:00:00Z'); d.setUTCMonth(d.getUTCMonth() + n);
+    const m = d.toISOString().slice(0, 7), today = dayOf(Date.now());
+    calGo(m, m === today.slice(0, 7) ? today : m + '-01');
+  }
+  $('cal-btn').addEventListener('click', openCalendar);
+  $('cal-prev').addEventListener('click', () => calStep(-1));
+  $('cal-next').addEventListener('click', () => calStep(1));
+  $('cal-today').addEventListener('click', () => { const t = dayOf(Date.now()); calGo(t.slice(0, 7), t); });
+  $('cal-grid').addEventListener('click', (e) => { const b = e.target.closest('[data-day]'); if (b) calGo(b.dataset.day.slice(0, 7), b.dataset.day); });
+  $('cal-msg').addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-cal]'); if (!b) return;
+    try {
+      await api('/api/calendar/choose', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ entity: b.dataset.cal }) });
+      loadCalendar();
+    } catch (err) { calMessage(`<b>That didn't work</b><p>${esc(err.message)}</p>`); }
+  });
+  addEventListener('resize', () => { if (!$('calendar').hidden) renderCalendar(); });
+
   // ------------------------------------------------------------ keep the screen awake (iPadOS 16.4+)
   let wakeLock = null;
   async function keepAwake() {
@@ -1726,7 +1854,7 @@
     if (!updatePending) {
       try { const r = await api('/api/build'); updatePending = Boolean(cfg.build && r.build && r.build !== cfg.build); } catch { return; }
     }
-    const busy = ['music-browse', 'info-sheet', 'light-sheet', 'share'].some((id) => $(id) && !$(id).hidden);
+    const busy = ['music-browse', 'info-sheet', 'light-sheet', 'share', 'calendar'].some((id) => $(id) && !$(id).hidden);
     if (updatePending && !busy) location.reload();
   }
 
@@ -1781,10 +1909,13 @@
     else if (!$('info-sheet').hidden) closeInfo();
     else if (!$('music-browse').hidden) closeBrowse();
     else if (!$('share').hidden) closeShare();
+    else if (!$('calendar').hidden) closeCalendar();
   }, true);
 
   // ------------------------------------------------------------ start
   $('share-btn').innerHTML = icon('qr-code');
+  $('cal-btn').innerHTML = icon('calendar-days');
+  $('cal-prev').innerHTML = $('cal-next').innerHTML = icon('chevron-down');
   $('guide-btn').innerHTML = icon('info');
   function loadAll() { loadWeather(); loadFerries(); loadHome(); }
   (async () => {
